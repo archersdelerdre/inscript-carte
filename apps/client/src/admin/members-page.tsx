@@ -160,12 +160,9 @@ export function MembersPage({ currentLicenceNumber, onSessionExpired }: Props) {
     } else if (action === 'removePassword') {
       result = await api(apiPath(API_ROUTES.adminMemberPassword, { licenceNumber }), { method: 'DELETE' });
     } else {
-      const body: UpdateMemberRequest =
-        action === 'clearCredit'
-          ? { clearCredit: true }
-          : action === 'deactivate' || action === 'reactivate'
-            ? { isActive: action === 'reactivate' }
-            : { clubPaysRegistrations: action === 'clubPays' };
+      let body: UpdateMemberRequest = { clubPaysRegistrations: action === 'clubPays' };
+      if (action === 'clearCredit') body = { clearCredit: true };
+      if (action === 'deactivate' || action === 'reactivate') body = { isActive: action === 'reactivate' };
       result = await api(apiPath(API_ROUTES.adminMember, { licenceNumber }), { method: 'PATCH', body });
     }
     if (!result.ok && result.error === 'admin_sign_in_required') return onSessionExpired();

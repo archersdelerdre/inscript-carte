@@ -1,14 +1,15 @@
-import type {
-  AdminCompetitionDto,
-  AdminMemberDto,
-  AdminRegistrationDto,
-  ArcherAmountsDueDto,
-  CompetitionDto,
-  CompetitionEditDto,
-  CompetitionOverviewDto,
-  MyRegistrationDto,
-  ScraperRunDto,
-  SignedInArcher,
+import {
+  competitionName,
+  type AdminCompetitionDto,
+  type AdminMemberDto,
+  type AdminRegistrationDto,
+  type ArcherAmountsDueDto,
+  type CompetitionDto,
+  type CompetitionEditDto,
+  type CompetitionOverviewDto,
+  type MyRegistrationDto,
+  type ScraperRunDto,
+  type SignedInArcher,
 } from '@inscript-carte/shared';
 
 import type { CompetitionOverview } from '../../application/admin-competition-overview.ts';
@@ -22,10 +23,13 @@ import type { EditableCompetition } from '../../domain/competition-override-repo
 import { clubRegistrationDeadline, departureLabel, type Competition } from '../../domain/competition.ts';
 import type { RegistrationDetails } from '../../domain/registration-repository.ts';
 
+/** What the screens show (`competitionName`); the FFTA title stays for the edit modal and the organizer's file. */
+const nameOf = ({ title, discipline, town }: Competition) => competitionName(title, discipline, town);
+
 export function toCompetitionDto({ competition, clubArcherCount }: UpcomingCompetition): CompetitionDto {
   return {
     id: competition.id,
-    title: competition.title,
+    title: nameOf(competition),
     discipline: competition.discipline,
     isPostponed: competition.status === 'postponed',
     hasParaTir: competition.hasParaTir,
@@ -66,7 +70,7 @@ export function toMyRegistrationDto({
   return {
     id: registration.id,
     competitionId: competition.id,
-    competitionTitle: competition.title,
+    competitionTitle: nameOf(competition),
     startDate: competition.startDate,
     endDate: competition.endDate,
     town: competition.town,
@@ -95,7 +99,7 @@ export function toAdminCompetitionDto({
 }: AdminCompetition): AdminCompetitionDto {
   return {
     id: competition.id,
-    title: competition.title,
+    title: nameOf(competition),
     discipline: competition.discipline,
     startDate: competition.startDate,
     endDate: competition.endDate,
@@ -123,7 +127,7 @@ export function toCompetitionOverviewDto({
 }: CompetitionOverview): CompetitionOverviewDto {
   return {
     id: competition.id,
-    title: competition.title,
+    title: nameOf(competition),
     discipline: competition.discipline,
     hasParaTir: competition.hasParaTir,
     hasFoamTargets: competition.hasFoamTargets,
@@ -221,7 +225,7 @@ export function toArcherAmountsDueDto({
     total,
     competitions: competitions.map(({ competition, paymentReference, amount, toPayCount, paymentMethod }) => ({
       competitionId: competition.id,
-      title: competition.title,
+      title: nameOf(competition),
       startDate: competition.startDate,
       endDate: competition.endDate,
       paymentReference,

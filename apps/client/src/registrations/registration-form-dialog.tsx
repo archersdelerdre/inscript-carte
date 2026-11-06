@@ -165,28 +165,7 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
                 {created.departures.length > 1 ? 'Inscriptions enregistrées' : 'Inscription enregistrée'} (
                 {departuresPhrase(created.departures)}).
               </p>
-              {created.paymentStatus === 'nothing_due' ? (
-                <p>Le club prend en charge cette inscription : vous n'avez rien à régler.</p>
-              ) : created.creditUsed !== null ? (
-                <p>
-                  <strong>{formatEuros(created.creditUsed)}</strong>{' '}
-                  {created.creditUsed >= 2 ? 'ont été pris' : 'a été pris'} sur votre avoir pour ce concours : vous
-                  n'avez rien d'autre à régler.
-                </p>
-              ) : (
-                <p>
-                  À régler au club
-                  {created.amountDue !== null && (
-                    <>
-                      {' '}
-                      pour ce concours : <strong>{formatEuros(created.amountDue)}</strong>,
-                    </>
-                  )}{' '}
-                  avant le {formatDay(created.paymentDeadline)}
-                  {paymentMethod && `, ${PAYMENT_METHOD_PHRASES[paymentMethod]}`}, en indiquant la référence{' '}
-                  <strong className='whitespace-nowrap'>{created.paymentReference}</strong>.
-                </p>
-              )}
+              <PaymentSentence created={created} paymentMethod={paymentMethod} />
               <p>Vous retrouverez cette inscription et sa référence dans « Mon suivi ».</p>
             </div>
             <DialogFooter>
@@ -408,6 +387,41 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** What the archer has to pay once registered: nothing (the club or the credit pays), or the amount and how. */
+function PaymentSentence({
+  created,
+  paymentMethod,
+}: {
+  created: RegistrationCreatedResponse;
+  paymentMethod: PaymentMethod | '';
+}) {
+  if (created.paymentStatus === 'nothing_due') {
+    return <p>Le club prend en charge cette inscription : vous n'avez rien à régler.</p>;
+  }
+  if (created.creditUsed !== null) {
+    return (
+      <p>
+        <strong>{formatEuros(created.creditUsed)}</strong> {created.creditUsed >= 2 ? 'ont été pris' : 'a été pris'} sur
+        votre avoir pour ce concours : vous n'avez rien d'autre à régler.
+      </p>
+    );
+  }
+  return (
+    <p>
+      À régler au club
+      {created.amountDue !== null && (
+        <>
+          {' '}
+          pour ce concours : <strong>{formatEuros(created.amountDue)}</strong>,
+        </>
+      )}{' '}
+      avant le {formatDay(created.paymentDeadline)}
+      {paymentMethod && `, ${PAYMENT_METHOD_PHRASES[paymentMethod]}`}, en indiquant la référence{' '}
+      <strong className='whitespace-nowrap'>{created.paymentReference}</strong>.
+    </p>
   );
 }
 

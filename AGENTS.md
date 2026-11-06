@@ -403,7 +403,11 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
 - Hovering a card does nothing on the map; « Voir sur la carte » is the only link from list to map.
 - Map: OSM standard tiles (CARTO and Plan IGN rejected), one dot per position, red cluster bubbles, zoom bottom right,
   "© OpenStreetMap" bottom left in 10 px (required credit).
-- FFTA titles are shown as they come (often in capitals). Labels: "Salle 18m" (no space). App accent: red.
+- FFTA titles are shown as they come (often in capitals), except a title made only of generic words (« Concours
+  Salle », « Tir A 18 M »; `competitionName`, `GENERIC_TITLE_WORDS` in `shared/src/competition.ts`, asked 2026-11-06):
+  the presenters send « Salle 18m à Carquefou » (discipline and town) instead. Decided: computed when shown, never
+  stored (no script, no migration: the scraper would overwrite it); the edit modal and the organizer's Excel file keep
+  the FFTA title. Labels: "Salle 18m" (no space). App accent: red.
 - One box style everywhere (the user's choice, 2026-10-25, from the registrations page): content areas are grey
   (`bg-muted`; the side lists, public and admin, lighter `bg-muted/30`: the user's choice), boxes on them are
   `bg-card rounded-xl border shadow-sm` (`Card` has it built in), roomy (`p-4`, pages

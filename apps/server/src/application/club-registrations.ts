@@ -131,7 +131,8 @@ export class ClubRegistrations {
       creditUsedCents = Math.round(due * 100);
       if (archer.creditCents < creditUsedCents) return { ok: false, reason: 'credit_too_low' };
     }
-    const paymentStatus = archer.clubPaysRegistrations ? 'nothing_due' : creditUsedCents === null ? 'to_pay' : 'paid';
+    let paymentStatus: PaymentStatus = creditUsedCents === null ? 'to_pay' : 'paid';
+    if (archer.clubPaysRegistrations) paymentStatus = 'nothing_due';
     const result = await this.#registrations.add({
       competitionId: competition.id,
       archerLicenceNumber: archer.licenceNumber,
