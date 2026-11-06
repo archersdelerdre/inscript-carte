@@ -139,10 +139,14 @@ function Deadline({ competition }: { competition: CompetitionDto }) {
   // One short line with an icon, in the same column as the town: the state is seen before it is read.
   if (competition.clubRegistrationDeadline < todayInParis()) {
     return (
-      <p className='text-muted-foreground flex gap-2 text-sm'>
-        <CalendarXIcon className='size-4.5 shrink-0' />
-        Le club ne prend plus d'inscription : voyez directement avec l'organisateur.
-      </p>
+      <>
+        <p className='text-muted-foreground flex gap-2 text-sm'>
+          <CalendarXIcon className='size-4.5 shrink-0' />
+          Le club ne prend plus d'inscription : voyez directement avec l'organisateur.
+        </p>
+        {/* The organizer may still take registrations there (asked 2026-11-06). */}
+        {competition.inscriptarcUrl && <InscriptarcLine url={competition.inscriptarcUrl} also={false} />}
+      </>
     );
   }
   if (!competition.mandateUrl) {
@@ -162,18 +166,23 @@ function Deadline({ competition }: { competition: CompetitionDto }) {
           <strong className='font-semibold whitespace-nowrap'>{formatDay(competition.clubRegistrationDeadline)}</strong>
         </span>
       </p>
-      {competition.inscriptarcUrl && (
-        <p className='flex gap-2 text-sm text-sky-900'>
-          <InfoIcon className='size-4.5 shrink-0' />
-          <span>
-            Inscription possible aussi sur{' '}
-            <a href={competition.inscriptarcUrl} target='_blank' rel='noopener' className='font-medium underline'>
-              Inscript'Arc
-            </a>
-          </span>
-        </p>
-      )}
+      {competition.inscriptarcUrl && <InscriptarcLine url={competition.inscriptarcUrl} also />}
     </>
+  );
+}
+
+/** One quiet line, never put forward (the user's choice): it wraps on phones, a cut line hid the link. */
+function InscriptarcLine({ url, also }: { url: string; also: boolean }) {
+  return (
+    <p className='flex gap-2 text-sm text-sky-900'>
+      <InfoIcon className='size-4.5 shrink-0' />
+      <span>
+        {also ? 'Inscription possible aussi sur ' : 'Inscription possible sur '}
+        <a href={url} target='_blank' rel='noopener' className='font-medium underline'>
+          Inscript'Arc
+        </a>
+      </span>
+    </p>
   );
 }
 

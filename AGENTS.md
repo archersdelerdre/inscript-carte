@@ -208,8 +208,9 @@ Inner layers never import outer ones. The domain may import types and rules from
 - **Inscript'Arc** (asked 2026-10-29): some organizers take registrations on `https://<name>.inscriptarc.fr/`
   (17 mandates out of 116 that day). Decided: **not put forward** (the user rejected a big button): one line on the
   card under the club deadline, « Inscription possible aussi sur Inscript'Arc » (link; it wraps on phones, a cut line
-  hid the link), and in the form a box « Pour
-  aller plus vite, vous pouvez vous inscrire directement sur la page Inscript'Arc du concours. ». The admin
+  hid the link), still there once the club deadline passed as « Inscription possible sur Inscript'Arc » (asked
+  2026-11-06), and in the form a box « Pour aller plus vite, vous pouvez vous inscrire directement sur la page
+  Inscript'Arc du concours. ». The admin
   registrations page links « Inscriptions sur Inscript'Arc » next to « Mandat (PDF) ». Club rules do not change.
 
 ## Statuses and payments
