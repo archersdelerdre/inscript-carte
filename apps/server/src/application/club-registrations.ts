@@ -241,19 +241,23 @@ export class ClubRegistrations {
   }
 
   /**
-   * Paid with credit, a withdrawn départ goes back to the credit: what it was worth (`heldDepartureValue`). « À
-   * rembourser » when no price fits any more (the club decides). Any other payment stays as it is.
+   * A paid départ the archer withdraws goes to their credit: what it was worth (`heldDepartureValue`), however it was
+   * paid. It stays « Payé » when no price fits (the club then keeps it as credit by hand, with the amount). Any other
+   * payment stays as it is.
    */
   async #paymentAfterWithdrawal(
     registration: Registration,
     competition: Competition,
   ): Promise<Pick<RegistrationChange, 'paymentStatus' | 'creditCents' | 'creditMoveCents'>> {
-    if (registration.paymentStatus !== 'paid' || registration.paymentMethod !== 'credit') {
-      return { paymentStatus: registration.paymentStatus, creditCents: registration.creditCents, creditMoveCents: 0 };
-    }
+    const unchanged = {
+      paymentStatus: registration.paymentStatus,
+      creditCents: registration.creditCents,
+      creditMoveCents: 0,
+    };
+    if (registration.paymentStatus !== 'paid') return unchanged;
     const reference = await this.#registrations.forPaymentReference(registration.paymentReference);
     const value = heldDepartureValue(competition.prices, registration.category, reference);
-    if (value === null) return { paymentStatus: 'to_refund', creditCents: null, creditMoveCents: 0 };
+    if (value === null) return unchanged;
     const creditCents = Math.round(value * 100);
     return { paymentStatus: 'credited', creditCents, creditMoveCents: creditCents };
   }

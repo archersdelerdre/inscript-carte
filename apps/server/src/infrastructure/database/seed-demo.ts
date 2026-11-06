@@ -385,8 +385,9 @@ const REGISTRATIONS: DemoRegistration[] = [
     departures: [4],
     bow: 'arc_nu',
     status: 'full',
-    payment: 'to_refund',
+    payment: 'credited',
     method: 'cash',
+    credit: 12,
   },
   {
     competition: '90001',
@@ -412,10 +413,10 @@ const REGISTRATIONS: DemoRegistration[] = [
     archer: '0000015Q',
     departures: [2],
     status: 'full',
-    payment: 'refunded',
+    payment: 'nothing_due',
     method: 'transfer',
   },
-  // Kept as credit instead of refunded: the archer can pay the next registration with it.
+  // Paid, then no place left: kept as credit, the archer pays the next registration with it.
   {
     competition: '90005',
     archer: '0000004D',

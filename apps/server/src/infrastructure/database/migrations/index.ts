@@ -19,6 +19,7 @@ import * as rhythmOverridesList from './0016-rhythm-overrides-list.ts';
 import * as memberPassword from './0017-member-password.ts';
 import * as inscriptarcUrl from './0018-inscriptarc-url.ts';
 import * as memberCredit from './0019-member-credit.ts';
+import * as noRefunds from './0020-no-refunds.ts';
 
 /** Listed explicitly so migrations survive `bun build`. Append new ones at the end; never rename. */
 const migrations: Record<string, Knex.Migration> = {
@@ -41,6 +42,7 @@ const migrations: Record<string, Knex.Migration> = {
   '0017-member-password': memberPassword,
   '0018-inscriptarc-url': inscriptarcUrl,
   '0019-member-credit': memberCredit,
+  '0020-no-refunds': noRefunds,
 };
 
 export const migrationSource: Knex.MigrationSource<string> = {

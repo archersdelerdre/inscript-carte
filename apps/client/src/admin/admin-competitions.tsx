@@ -20,16 +20,7 @@ import { PaymentDot, StatusDot } from '@/registrations/status-badge';
 
 import { CompetitionRegistrations } from './competition-registrations';
 
-type ListFilter =
-  | 'ongoing'
-  | 'todo'
-  | 'received'
-  | 'sent_to_organizer'
-  | 'confirmed'
-  | 'full'
-  | 'to_pay'
-  | 'to_refund'
-  | 'all';
+type ListFilter = 'ongoing' | 'todo' | 'received' | 'sent_to_organizer' | 'confirmed' | 'full' | 'to_pay' | 'all';
 
 type ListFilterOption = {
   value: ListFilter;
@@ -44,17 +35,16 @@ type ListFilterOption = {
 
 /** In the menu's order. "Concours" is masculine, "départ" too. */
 const LIST_FILTERS: ListFilterOption[] = [
-  // A competition whose départs were all cancelled has nothing left, unless the club still owes a refund.
   {
     value: 'ongoing',
     label: 'Avec des départs en cours',
-    keeps: (c) => activeCount(c) > 0 || c.toRefundCount > 0,
+    keeps: (c) => activeCount(c) > 0,
     icon: ListFilterIcon,
   },
   {
     value: 'todo',
     label: 'Avec quelque chose à faire',
-    keeps: (c) => c.statusCounts.received > 0 || c.toPayCount > 0 || c.toRefundCount > 0,
+    keeps: (c) => c.statusCounts.received > 0 || c.toPayCount > 0,
     status: 'received',
     payment: 'to_pay',
   },
@@ -82,12 +72,6 @@ const LIST_FILTERS: ListFilterOption[] = [
     label: 'Avec des départs en attente de paiement',
     keeps: (c) => c.toPayCount > 0,
     payment: 'to_pay',
-  },
-  {
-    value: 'to_refund',
-    label: 'Avec des départs à rembourser',
-    keeps: (c) => c.toRefundCount > 0,
-    payment: 'to_refund',
   },
   { value: 'all', label: 'Tous, même sans départ en cours', keeps: () => true, icon: ListIcon },
 ];
@@ -295,9 +279,6 @@ function CompetitionItem({
           {received > 0 && <Badge className='bg-sky-100 text-sky-900'>{received} à transmettre</Badge>}
           {competition.toPayCount > 0 && (
             <Badge className='bg-amber-100 text-amber-900'>{competition.toPayCount} en attente de paiement</Badge>
-          )}
-          {competition.toRefundCount > 0 && (
-            <Badge className='bg-violet-100 text-violet-900'>{competition.toRefundCount} à rembourser</Badge>
           )}
         </span>
       </span>

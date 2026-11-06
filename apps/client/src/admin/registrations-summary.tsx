@@ -41,12 +41,6 @@ export function RegistrationsSummary({ competition, going, isChosen, onChoose }:
       count: competition.toPayCount,
       color: 'bg-amber-100 text-amber-900 hover:bg-amber-200',
     },
-    {
-      filter: { paymentStatus: 'to_refund' },
-      text: 'à rembourser',
-      count: competition.toRefundCount,
-      color: 'bg-violet-100 text-violet-900 hover:bg-violet-200',
-    },
   ];
   const due = tasks.filter(({ count }) => count > 0);
 

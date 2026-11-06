@@ -990,14 +990,13 @@ describe('admin registrations', () => {
     ).toBe(404);
   });
 
-  test('the payment follows the status: nothing to pay or to refund when a départ ends, back when it does not', async () => {
+  test('an ended départ has nothing to pay, or is kept as credit when paid; back on track, it is due again', async () => {
     await registerBoth();
     const [first, second] = await adminRegistrations(cookie);
-    const counts = async () => {
+    const toPayCount = async () => {
       const response = await call('/api/admin/competitions', { cookie });
       const { competitions } = (await response.json()) as ListAdminCompetitionsResponse;
-      const competition = competitions.find(({ id }) => id === SALLE);
-      return [competition?.toPayCount, competition?.toRefundCount];
+      return competitions.find(({ id }) => id === SALLE)?.toPayCount;
     };
     const payments = async () => (await adminRegistrations(cookie)).map(({ paymentStatus }) => paymentStatus);
     const patch = (id: number, body: object) =>
@@ -1005,20 +1004,20 @@ describe('admin registrations', () => {
 
     // Not paid, then « Plus de place »: nothing to pay.
     await patch(first!.id, { status: 'full' });
-    expect(await counts()).toEqual([2, 0]);
+    expect(await toPayCount()).toBe(2);
     await patch(second!.id, { paymentStatus: 'paid' });
     expect(await payments()).toEqual(['nothing_due', 'paid', 'to_pay']);
 
-    // Paid, then « Plus de place »: to refund, until the club says it refunded.
-    await patch(second!.id, { status: 'full' });
-    expect(await payments()).toEqual(['nothing_due', 'to_refund', 'to_pay']);
-    expect(await counts()).toEqual([1, 1]);
-    await patch(second!.id, { paymentStatus: 'refunded' });
-    expect(await counts()).toEqual([1, 0]);
+    // Paid, then « Plus de place », without a mandate price: the club says how much it keeps as credit.
+    const ending = await patch(second!.id, { status: 'full' });
+    expect(((await ending.json()) as ApiError).error).toBe('credit_amount_required');
+    expect(await payments()).toEqual(['nothing_due', 'paid', 'to_pay']);
+    expect((await patch(second!.id, { status: 'full', credit: 8 })).status).toBe(204);
+    expect(await payments()).toEqual(['nothing_due', 'credited', 'to_pay']);
 
     // Back to « Reçue »: what is due is due again.
     await patch(first!.id, { status: 'received' });
-    expect(await payments()).toEqual(['to_pay', 'refunded', 'to_pay']);
+    expect(await payments()).toEqual(['to_pay', 'credited', 'to_pay']);
   });
 
   test('back from « Plus de place », a départ the club pays still has nothing to pay', async () => {
@@ -1040,7 +1039,7 @@ describe('admin registrations', () => {
     expect(await payments()).toEqual(['nothing_due', 'nothing_due', 'to_pay']);
   });
 
-  test('a départ to refund kept as credit pays a later registration; taking it back needs it unspent', async () => {
+  test('a paid départ that ends is kept as credit and pays a later registration; taking it back needs it unspent', async () => {
     await database('competition_mandates').insert({
       ffta_id: SALLE,
       mandate_url: 'https://extranet.ffta.fr/salle.pdf',
@@ -1073,11 +1072,11 @@ describe('admin registrations', () => {
 
     // Both départs of the youth paid.
     for (const row of [first, second]) await patch(row!.id, { paymentStatus: 'paid' });
-    await patch(second!.id, { status: 'full' });
-    // Only a départ to refund, and with its amount.
-    expect((await patch(second!.id, { paymentStatus: 'credited' })).status).toBe(400);
+    // Kept as credit by hand only once the départ ended.
+    expect((await patch(first!.id, { paymentStatus: 'credited', credit: 6 })).status).toBe(400);
     expect((await patch(adults!.id, { paymentStatus: 'credited', credit: 9 })).status).toBe(400);
-    expect((await patch(second!.id, { paymentStatus: 'credited', credit: 4 })).status).toBe(204);
+    // No place left: the 2nd départ is kept as credit by itself, for what it added to the degressive price.
+    await patch(second!.id, { status: 'full' });
     expect(await credit()).toBe(4);
 
     // Nothing to take from it while the price is unknown, nor more than there is.
@@ -1089,7 +1088,7 @@ describe('admin registrations', () => {
     expect(await credit()).toBe(0);
 
     // Spent: the club can no longer take it back, and the départ back on track is to pay again.
-    expect(await errorOf(patch(second!.id, { paymentStatus: 'refunded' }))).toBe('credit_already_used');
+    expect(await errorOf(patch(second!.id, { paymentStatus: 'paid' }))).toBe('credit_already_used');
     await patch(second!.id, { status: 'received' });
     const rows = await adminRegistrations(cookie);
     expect(
@@ -1107,6 +1106,9 @@ describe('admin registrations', () => {
     expect(await credit()).toBe(4);
     await call(`/api/admin/members/${YOUTH.licenceNumber}`, { method: 'PATCH', cookie, body: { clearCredit: true } });
     expect(await credit()).toBe(0);
+    // One paid by cheque too.
+    await call(`/api/me/registrations/${rows[0]!.id}`, { method: 'DELETE', cookie: youth });
+    expect(await credit()).toBe(6);
   });
 
   test('lists what each archer still owes, every competition together, the biggest total first', async () => {

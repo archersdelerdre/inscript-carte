@@ -39,6 +39,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   credit_price_unknown:
     'Le prix de ce concours n’est pas connu, votre avoir ne peut donc pas servir ici. Choisissez un autre mode de paiement.',
   credit_already_used: 'L’archer a déjà utilisé cet avoir pour une autre inscription : il ne peut plus être retiré.',
+  credit_amount_required:
+    'Le mandat ne donne pas de tarif pour ce départ : indiquez la somme que l’archer a payée pour la garder en avoir.',
 };
 
 /** "À régler au club avant le 9 oct., par chèque, …" */

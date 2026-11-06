@@ -1,6 +1,7 @@
 import {
   amountDue,
   canChangePayment,
+  heldDepartureValue,
   canChangeStatus,
   PAYMENT_STATUSES,
   paymentForStatus,
@@ -35,8 +36,6 @@ export type AdminCompetition = {
   isFinished: boolean;
   statusCounts: Record<RegistrationStatus, number>;
   toPayCount: number;
-  /** Paid départs the club no longer counts on: their money goes back to the archer. */
-  toRefundCount: number;
 };
 
 export type CompetitionRegistrations = { competition: AdminCompetition; registrations: RegistrationDetails[] };
@@ -77,7 +76,15 @@ export type RegistrationUpdateForm = {
 
 export type UpdateResult =
   | { ok: true }
-  | { ok: false; reason: 'not_found' | 'invalid_request' | 'status_change_not_allowed' | 'credit_already_used' };
+  | {
+      ok: false;
+      reason:
+        | 'not_found'
+        | 'invalid_request'
+        | 'status_change_not_allowed'
+        | 'credit_already_used'
+        | 'credit_amount_required';
+    };
 
 type RegistrationUpdate = {
   status?: RegistrationStatus;
@@ -234,17 +241,25 @@ export class AdminRegistrations {
     if (update.status && !canChangeStatus(registration.status, update.status)) {
       return { ok: false, reason: 'status_change_not_allowed' };
     }
-    if (update.paymentStatus && !canChangePayment(registration.paymentStatus, update.paymentStatus)) {
-      return { ok: false, reason: 'invalid_request' };
-    }
-    // A new credit needs its amount, and only a new one.
-    const newCredit = update.paymentStatus === 'credited' && registration.paymentStatus !== 'credited';
-    if (newCredit !== (update.creditCents !== undefined)) return { ok: false, reason: 'invalid_request' };
     const archer = await this.#archers.findByLicenceNumber(registration.archerLicenceNumber);
     const change = changeOf(registration, update, this.#clock.today(), archer?.clubPaysRegistrations ?? false);
-    const settled = settleCredit(registration, change, update, archer?.creditCents ?? 0);
+    if (update.paymentStatus && !canChangePayment(change.status, registration.paymentStatus, update.paymentStatus)) {
+      return { ok: false, reason: 'invalid_request' };
+    }
+    // A paid départ that ends is kept as credit: the amount given, else what it was worth from the mandate's prices.
+    const newCredit = change.paymentStatus === 'credited' && registration.paymentStatus !== 'credited';
+    if (!newCredit && update.creditCents !== undefined) return { ok: false, reason: 'invalid_request' };
+    let keptCents = update.creditCents;
+    if (newCredit && keptCents === undefined) {
+      const competition = await this.#competitions.findById(registration.competitionId);
+      const reference = await this.#registrations.forPaymentReference(registration.paymentReference);
+      const value = heldDepartureValue(competition?.prices ?? null, registration.category, reference);
+      if (value === null) return { ok: false, reason: 'credit_amount_required' };
+      keptCents = Math.round(value * 100);
+    }
+    const settled = settleCredit(registration, change, keptCents, update.paymentStatus !== undefined, archer);
     if (!settled) return { ok: false, reason: 'credit_already_used' };
-    await this.#registrations.save([settled.change], admin.licenceNumber);
+    await this.#registrations.save([settled], admin.licenceNumber);
     return { ok: true };
   }
 }
@@ -259,13 +274,11 @@ function summarize(
     number
   >;
   let toPayCount = 0;
-  let toRefundCount = 0;
   for (const { status, paymentStatus, count } of counts) {
     statusCounts[status] += count;
     if (paymentStatus === 'to_pay') toPayCount += count;
-    if (paymentStatus === 'to_refund') toRefundCount += count;
   }
-  return { competition, isFinished: isFinished(competition, today), statusCounts, toPayCount, toRefundCount };
+  return { competition, isFinished: isFinished(competition, today), statusCounts, toPayCount };
 }
 
 /** `null` when the form is not valid or changes nothing. */
@@ -322,28 +335,24 @@ function changeOf(
 }
 
 /**
- * The credit side of one change, given the archer's credit before it (`creditCents`). Kept as credit: the amount
- * goes to the credit. Leaving « Gardé en avoir » takes it back, only while the archer still has it: otherwise an
- * admin's choice is refused (`null`), and a départ back on track through its status is to pay again (its credit
- * already paid something else).
+ * The credit side of one change. Kept as credit: `keptCents` goes to the archer's credit. Leaving « Gardé en avoir »
+ * takes it back, only while the archer still has it: otherwise an admin's payment choice is refused (`null`), and a
+ * départ back on track through its status is to pay again (its credit already paid something else).
  */
 function settleCredit(
   registration: Registration,
   change: RegistrationChange,
-  update: RegistrationUpdate,
-  creditCents: number,
-): { change: RegistrationChange; creditCents: number } | null {
+  keptCents: number | undefined,
+  paymentChosen: boolean,
+  archer: Archer | null,
+): RegistrationChange | null {
   const wasCredited = registration.paymentStatus === 'credited';
   if (change.paymentStatus === 'credited') {
-    if (wasCredited) return { change, creditCents };
-    const kept = update.creditCents!;
-    return { change: { ...change, creditCents: kept, creditMoveCents: kept }, creditCents: creditCents + kept };
+    return wasCredited ? change : { ...change, creditCents: keptCents!, creditMoveCents: keptCents! };
   }
-  if (!wasCredited) return { change, creditCents };
+  if (!wasCredited) return change;
   const kept = registration.creditCents ?? 0;
-  if (creditCents >= kept) {
-    return { change: { ...change, creditCents: null, creditMoveCents: -kept }, creditCents: creditCents - kept };
-  }
-  if (update.paymentStatus) return null;
-  return { change: { ...change, paymentStatus: 'to_pay', creditCents: null }, creditCents };
+  if ((archer?.creditCents ?? 0) >= kept) return { ...change, creditCents: null, creditMoveCents: -kept };
+  if (paymentChosen) return null;
+  return { ...change, paymentStatus: 'to_pay', creditCents: null };
 }

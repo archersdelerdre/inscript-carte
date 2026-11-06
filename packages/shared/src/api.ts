@@ -88,7 +88,9 @@ export type ApiError = {
     /** Paying with the credit: the mandate gives no price that fits, so nobody knows what to take from it. */
     | 'credit_price_unknown'
     /** A départ kept as credit cannot change any more: the archer already spent that credit. */
-    | 'credit_already_used';
+    | 'credit_already_used'
+    /** A paid départ that ends is kept as credit: no mandate price fits, so the admin must give the amount. */
+    | 'credit_amount_required';
 };
 
 /** Admin passwords have at least this many characters. */
@@ -292,8 +294,6 @@ export type AdminCompetitionDto = {
   statusCounts: Record<RegistrationStatus, number>;
   /** Départs « En attente de paiement ». */
   toPayCount: number;
-  /** Départs « À rembourser ». */
-  toRefundCount: number;
 };
 
 export type ListAdminCompetitionsResponse = {
@@ -475,7 +475,10 @@ export type AdminCompetitionRegistrationsResponse = {
 /** Only the fields to change are sent. `clubNote: null` (or blank) removes the note. */
 export type UpdateRegistrationRequest = {
   status?: RegistrationStatus;
-  /** `credited` (only from `to_refund`) needs `credit`, the amount kept in euros. */
+  /**
+   * `credited` (only from `paid`, on an ended départ) needs `credit`, the amount kept in euros. A status change that
+   * ends a paid départ keeps it as credit by itself, and needs `credit` only when no mandate price fits.
+   */
   paymentStatus?: PaymentStatus;
   credit?: number;
   clubNote?: string | null;

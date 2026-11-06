@@ -1,6 +1,6 @@
 import type { AgeCategory } from './ffta-category.ts';
 import { pricesFor, type MandatePrice } from './mandate.ts';
-import type { PaymentStatus, RegistrationStatus } from './registration.ts';
+import { isEnded, type PaymentStatus, type RegistrationStatus } from './registration.ts';
 
 /**
  * What one archer pays for `departures` départs. The mandate's price for that number when it has one ("2 tirs
@@ -37,7 +37,7 @@ export function amountDue(
   category: AgeCategory,
   departures: readonly { status: RegistrationStatus; paymentStatus: PaymentStatus }[],
 ): number | null {
-  const going = departures.filter(({ status }) => status !== 'full' && status !== 'cancelled');
+  const going = departures.filter(({ status }) => !isEnded(status));
   const toPay = going.filter(({ paymentStatus }) => paymentStatus === 'to_pay').length;
   if (toPay === 0) return null;
   const paid = going.filter(({ paymentStatus }) => paymentStatus === 'paid').length;
@@ -48,17 +48,16 @@ export function amountDue(
 }
 
 /**
- * What the last of the départs whose money the club holds (paid, or to refund) is worth: their price, less the price
- * of one fewer. The amount a départ the club no longer counts on gives back as credit. With degressive prices, the
- * 2nd of "1 départ 9 €, 2 départs 16 €" is worth 7 €. `null` when the club holds no money for these départs, or when
- * the mandate gives no price that fits.
+ * What the last of the paid départs is worth: their price, less the price of one fewer. The amount a paid départ the
+ * club no longer counts on gives as credit. With degressive prices, the 2nd of "1 départ 9 €, 2 départs 16 €" is
+ * worth 7 €. `null` when none is paid, or when the mandate gives no price that fits.
  */
 export function heldDepartureValue(
   prices: readonly MandatePrice[] | null,
   category: AgeCategory,
   departures: readonly { paymentStatus: PaymentStatus }[],
 ): number | null {
-  const held = departures.filter(({ paymentStatus }) => paymentStatus === 'paid' || paymentStatus === 'to_refund');
+  const held = departures.filter(({ paymentStatus }) => paymentStatus === 'paid');
   if (held.length === 0) return null;
   const all = registrationPrice(prices, category, held.length);
   const others = held.length === 1 ? 0 : registrationPrice(prices, category, held.length - 1);

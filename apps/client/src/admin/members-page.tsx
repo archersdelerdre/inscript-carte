@@ -286,7 +286,7 @@ export function MembersPage({ currentLicenceNumber, onSessionExpired }: Props) {
                         <Badge className='ml-2 bg-green-100 text-green-900'>Payé par le club</Badge>
                       )}
                       {member.credit > 0 && (
-                        <Badge className='ml-2 bg-teal-100 text-teal-900'>Avoir {formatEuros(member.credit)}</Badge>
+                        <Badge className='ml-2 bg-violet-100 text-violet-900'>Avoir {formatEuros(member.credit)}</Badge>
                       )}
                       {/* An admin always has one (it is also their panel password): no need to say it. */}
                       {member.hasPassword && !member.isAdmin && (

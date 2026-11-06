@@ -105,7 +105,7 @@ export function MyRegistrationsDialog({ archer, onClose, onWithdrawn }: Props) {
         )}
         {/* Only for the few archers who have one. */}
         {credit > 0 && (
-          <p className='rounded-md bg-teal-50 px-3 py-2 text-sm text-teal-950'>
+          <p className='rounded-md bg-violet-50 px-3 py-2 text-sm text-violet-950'>
             Vous avez un avoir de <strong>{formatEuros(credit)}</strong> au club. Pour l'utiliser, choisissez « Avec mon
             avoir » comme mode de paiement lors de votre prochaine inscription.
           </p>
@@ -158,12 +158,6 @@ export function MyRegistrationsDialog({ archer, onClose, onWithdrawn }: Props) {
                     {registration.paymentStatus === 'to_pay' && <p className='text-sm'>En attente de paiement.</p>}
                     {registration.paymentStatus === 'nothing_due' && registration.status !== 'full' && (
                       <p className='text-muted-foreground text-sm'>Rien à régler au club pour ce départ.</p>
-                    )}
-                    {registration.paymentStatus === 'to_refund' && (
-                      <p className='text-sm'>Le club va vous rembourser ce départ.</p>
-                    )}
-                    {registration.paymentStatus === 'refunded' && (
-                      <p className='text-muted-foreground text-sm'>Ce départ vous a été remboursé.</p>
                     )}
                     {registration.paymentStatus === 'credited' && (
                       <p className='text-muted-foreground text-sm'>

@@ -47,8 +47,8 @@
         La colonne de gauche liste les concours comportant des inscrits, à venir d'abord, puis les concours terminés. Le
         menu au-dessus masque par défaut ceux dont tous les départs sont annulés ; il permet aussi de n'afficher que
         ceux qui ont quelque chose à faire, ou un statut précis. Des pastilles signalent ce qui reste à faire :
-        <b>à transmettre</b>, <b>en attente de paiement</b>, <b>à rembourser</b>. À droite, une fiche par archer (une
-        référence R-… par archer et par concours), puis une ligne par départ.
+        <b>à transmettre</b>, <b>en attente de paiement</b>. À droite, une fiche par archer (une référence R-… par
+        archer et par concours), puis une ligne par départ.
       </p>
 
       <h3>Déroulement habituel</h3>
@@ -106,34 +106,29 @@
           <td>Départ complet ou annulé, jamais payé, ou départ d'un licencié dont le club paie les inscriptions.</td>
         </tr>
         <tr>
-          <td>À rembourser</td>
-          <td>Départ complet ou annulé, déjà payé : le club doit rembourser l'archer.</td>
-        </tr>
-        <tr>
-          <td>Remboursé</td>
-          <td>Le remboursement est fait.</td>
-        </tr>
-        <tr>
           <td>Gardé en avoir</td>
-          <td>Au lieu de rembourser, le club garde la somme : l'archer s'en servira pour une prochaine inscription.</td>
+          <td>
+            Départ payé, puis complet ou annulé : le club garde la somme, l'archer s'en servira pour une prochaine
+            inscription.
+          </td>
         </tr>
       </table>
       <p style="margin-top: 3mm; break-inside: avoid">
         Le paiement suit le statut : un départ qui passe en « Plus de place » ou « Annulée » devient « Rien à payer »
-        s'il n'était pas payé, « À rembourser » s'il l'était. Remis dans un autre statut, il revient à « En attente de
+        s'il n'était pas payé, « Gardé en avoir » s'il l'était. Remis dans un autre statut, il revient à « En attente de
         paiement » ou à « Payé ». Pour un licencié dont le club paie les inscriptions, il reste « Rien à payer ». Le
         menu permet toujours de choisir un autre état à la main.
       </p>
       <h3>Avoir</h3>
       <p>
-        Un départ « À rembourser » peut être <b>gardé en avoir</b> : choisissez « Gardé en avoir » dans son menu de
-        paiement. Le montant est calculé à partir des tarifs du mandat ; corrigez-le si l'archer a payé une autre somme,
-        ou saisissez-le si le mandat ne donne pas de prix. La ligne du départ indique ensuite « 9 € gardés en avoir »,
-        et la mention <b>Avoir 9 €</b> s'affiche à côté du nom dans « Licenciés ». L'archer voit son avoir dans « Mon
-        suivi » et, à sa prochaine inscription, choisit le mode de paiement « Avec mon avoir » : le prix du concours est
-        pris sur l'avoir et ses départs passent directement en « Payé ». L'avoir doit couvrir tout le prix du concours ;
-        sinon, l'archer choisit un autre mode de paiement. S'il retire lui-même un départ payé ainsi, la somme revient
-        sur son avoir. Un avoir déjà utilisé ne peut plus être retiré du départ qui l'a créé.
+        Le club ne rembourse plus : un départ payé qui se termine est <b>gardé en avoir</b>, tout seul. Le montant est
+        calculé à partir des tarifs du mandat ; si le mandat ne donne pas de prix, une fenêtre demande la somme que
+        l'archer a payée. La ligne du départ indique ensuite « 9 € gardés en avoir », et la mention <b>Avoir 9 €</b>
+        s'affiche à côté du nom dans « Licenciés ». L'archer voit son avoir dans « Mon suivi » et, à sa prochaine
+        inscription, choisit le mode de paiement « Avec mon avoir » : le prix du concours est pris sur l'avoir et ses
+        départs passent directement en « Payé ». L'avoir doit couvrir tout le prix du concours ; sinon, l'archer choisit
+        un autre mode de paiement. S'il retire lui-même un départ payé, la somme va aussi sur son avoir. Un avoir déjà
+        utilisé ne peut plus être retiré du départ qui l'a créé.
       </p>
       <h3>La fiche d'un archer</h3>
       <ul>
@@ -149,12 +144,12 @@
         </li>
         <li>
           Une fiche s'affiche fermée lorsqu'il n'y a plus rien à faire : tous les départs sont validés et payés, ou
-          complets, sans remboursement en attente. Un clic sur son en-tête l'ouvre ou la ferme.
+          complets. Un clic sur son en-tête l'ouvre ou la ferme.
         </li>
         <li>
           Le champ <b>Chercher un archer</b> (nom, licence ou référence) et les filtres de statut et de paiement
-          limitent l'affichage. En haut, la ligne <b>À faire</b> (« 4 à transmettre », « 2 en attente de paiement », « 1
-          à rembourser ») fait de même en un clic ; un second clic affiche à nouveau tout.
+          limitent l'affichage. En haut, la ligne <b>À faire</b> (« 4 à transmettre », « 2 en attente de paiement »)
+          fait de même en un clic ; un second clic affiche à nouveau tout.
         </li>
       </ul>
 
@@ -269,7 +264,7 @@
           liste FFTA n'y touche pas ; <b>Le club ne paie plus ses inscriptions</b> l'arrête.
         </li>
         <li>
-          <b>Remettre son avoir à zéro</b> (même menu, seulement s'il a un avoir) : une fois l'argent rendu, ou si cet
+          <b>Remettre son avoir à zéro</b> (même menu, seulement s'il a un avoir) : si le club rend l'argent, ou si cet
           avoir ne doit plus servir.
         </li>
         <li>

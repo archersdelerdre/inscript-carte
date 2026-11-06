@@ -69,7 +69,7 @@ describe('amountDue', () => {
   });
 
   test('ended départs and those with nothing to pay do not count; nothing left gives no amount', () => {
-    expect(amountDue(DEGRESSIVE, 'S1', [toPay, { status: 'cancelled', paymentStatus: 'to_refund' }])).toBe(9);
+    expect(amountDue(DEGRESSIVE, 'S1', [toPay, { status: 'cancelled', paymentStatus: 'credited' }])).toBe(9);
     expect(amountDue(DEGRESSIVE, 'S1', [paid])).toBeNull();
     expect(amountDue(DEGRESSIVE, 'U13', [{ status: 'received', paymentStatus: 'nothing_due' }])).toBeNull();
     expect(amountDue(null, 'S1', [toPay])).toBeNull();
@@ -77,16 +77,16 @@ describe('amountDue', () => {
 });
 
 describe('heldDepartureValue', () => {
-  test('the last départ whose money the club holds is worth what it added to the degressive price', () => {
-    const held = [{ paymentStatus: 'paid' }, { paymentStatus: 'to_refund' }] as const;
-    expect(heldDepartureValue(DEGRESSIVE, 'S1', held)).toBe(7);
-    // Once that one is kept as credit, the other is worth the price of one départ.
-    expect(heldDepartureValue(DEGRESSIVE, 'S1', [held[1], { paymentStatus: 'credited' }])).toBe(9);
+  test('the last paid départ is worth what it added to the degressive price', () => {
+    const paid = { paymentStatus: 'paid' } as const;
+    expect(heldDepartureValue(DEGRESSIVE, 'S1', [paid, paid])).toBe(7);
+    // Once one is kept as credit, the other is worth the price of one départ.
+    expect(heldDepartureValue(DEGRESSIVE, 'S1', [paid, { paymentStatus: 'credited' }])).toBe(9);
   });
 
-  test('no money held, or no price that fits: no amount', () => {
+  test('nothing paid, or no price that fits: no amount', () => {
     expect(
-      heldDepartureValue(DEGRESSIVE, 'S1', [{ paymentStatus: 'to_pay' }, { paymentStatus: 'refunded' }]),
+      heldDepartureValue(DEGRESSIVE, 'S1', [{ paymentStatus: 'to_pay' }, { paymentStatus: 'nothing_due' }]),
     ).toBeNull();
     expect(heldDepartureValue(null, 'S1', [{ paymentStatus: 'paid' }])).toBeNull();
   });

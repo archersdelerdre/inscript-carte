@@ -41,38 +41,41 @@ export function canChangeStatus(from: RegistrationStatus, to: RegistrationStatus
 }
 
 /**
- * Stored and chosen by the club (a menu in the panel, asked 2026-10-10). "Rien à payer" and "À rembourser" belong to
- * a départ the club no longer counts on ("Plus de place", "Annulée"): never paid, or paid and to give back. « Gardé en
- * avoir » (asked 2026-10-30) is a refund the club keeps for the archer's next registrations instead.
+ * Stored and chosen by the club (a menu in the panel, asked 2026-10-10). "Rien à payer" belongs to a départ the club
+ * no longer counts on ("Plus de place", "Annulée") that was never paid. Decided (2026-11-06): no refunds; a paid
+ * départ that ends is « Gardé en avoir » (asked 2026-10-30), kept for the archer's next registrations.
  */
-export const PAYMENT_STATUSES = ['to_pay', 'paid', 'nothing_due', 'to_refund', 'refunded', 'credited'] as const;
+export const PAYMENT_STATUSES = ['to_pay', 'paid', 'nothing_due', 'credited'] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   to_pay: 'En attente de paiement',
   paid: 'Payé',
   nothing_due: 'Rien à payer',
-  to_refund: 'À rembourser',
-  refunded: 'Remboursé',
   credited: 'Gardé en avoir',
 };
 
-/** Only a départ to refund can be kept as credit; every other payment change is allowed. */
-export function canChangePayment(from: PaymentStatus, to: PaymentStatus): boolean {
-  return from === to || to !== 'credited' || from === 'to_refund';
+/** A départ the club no longer counts on: no place left, or cancelled. */
+export function isEnded(status: RegistrationStatus): boolean {
+  return status === 'full' || status === 'cancelled';
+}
+
+/** Only a paid départ that ended can be kept as credit by hand; every other payment change is allowed. */
+export function canChangePayment(status: RegistrationStatus, from: PaymentStatus, to: PaymentStatus): boolean {
+  return from === to || to !== 'credited' || (from === 'paid' && isEnded(status));
 }
 
 /**
- * The payment that goes with a new status, when the club does not choose one itself: a départ that ends ("Plus de
- * place", "Annulée") has nothing to pay, or must be refunded when it was paid; one put back the other way round (one
- * kept as credit is paid again: the server takes the credit back, or asks to pay when it was already spent).
- * `clubPays`: the club pays this archer, so an un-ended départ stays `nothing_due`.
+ * The payment that goes with a new status, when the club does not choose one itself: a départ that ends has nothing
+ * to pay, or is kept as credit when it was paid; one put back the other way round (one kept as credit is paid again:
+ * the server takes the credit back, or asks to pay when it was already spent). `clubPays`: the club pays this
+ * archer, so an un-ended départ stays `nothing_due`.
  */
 export function paymentForStatus(status: RegistrationStatus, payment: PaymentStatus, clubPays: boolean): PaymentStatus {
-  const ended = status === 'full' || status === 'cancelled';
+  const ended = isEnded(status);
   if (ended && payment === 'to_pay') return 'nothing_due';
-  if (ended && payment === 'paid') return 'to_refund';
+  if (ended && payment === 'paid') return 'credited';
   if (!ended && payment === 'nothing_due') return clubPays ? 'nothing_due' : 'to_pay';
-  if (!ended && (payment === 'to_refund' || payment === 'credited')) return 'paid';
+  if (!ended && payment === 'credited') return 'paid';
   return payment;
 }
 

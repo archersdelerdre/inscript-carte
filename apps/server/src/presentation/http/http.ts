@@ -22,6 +22,7 @@ export const STATUS_BY_REASON = {
   credit_too_low: 409,
   credit_price_unknown: 409,
   credit_already_used: 409,
+  credit_amount_required: 409,
 } as const satisfies Partial<Record<ApiError['error'], number>>;
 
 export function error(code: ApiError['error'], status: number): Response {

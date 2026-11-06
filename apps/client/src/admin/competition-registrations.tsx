@@ -9,6 +9,7 @@ import {
   departureTitle,
   DISTANCE_LABELS,
   heldDepartureValue,
+  isEnded,
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
   PAYMENT_STATUSES,
@@ -103,7 +104,10 @@ export function CompetitionRegistrations({ competitionId, onSessionExpired, onCh
   const [paymentFilter, setPaymentFilter] = useState<typeof ALL | PaymentStatus>(ALL);
   const [noteFor, setNoteFor] = useState<AdminRegistrationDto | null>(null);
   const [pendingChange, setPendingChange] = useState<PendingChange | null>(null);
-  const [toCredit, setToCredit] = useState<AdminRegistrationDto | null>(null);
+  /** Keeping a paid départ as credit with an amount to confirm: chosen in its payment menu, or by a status. */
+  const [toCredit, setToCredit] = useState<{ registration: AdminRegistrationDto; status?: RegistrationStatus } | null>(
+    null,
+  );
   const [query, setQuery] = useState('');
 
   const showResult = useCallback(
@@ -140,10 +144,24 @@ export function CompetitionRegistrations({ competitionId, onSessionExpired, onCh
     );
 
   function changeRowStatus(registration: AdminRegistrationDto, status: RegistrationStatus) {
-    const apply = () => updateRow(registration, { status });
+    // A paid départ that ends is kept as credit by itself; without a mandate price, the admin gives the amount.
+    const needsAmount =
+      isEnded(status) &&
+      registration.paymentStatus === 'paid' &&
+      heldDepartureValue(data?.competition.prices ?? null, registration.category, referenceRows(registration)) === null;
+    const apply = () =>
+      needsAmount ? setToCredit({ registration, status }) : void updateRow(registration, { status });
     const needsConfirmation = status === 'cancelled' || (status === 'received' && registration.status !== 'received');
-    if (!needsConfirmation) return void apply();
-    setPendingChange({ status, label: `le départ ${registration.departure} de ${registration.fullName}`, apply });
+    if (!needsConfirmation) return apply();
+    setPendingChange({
+      status,
+      label: `le départ ${registration.departure} de ${registration.fullName}`,
+      apply: async () => apply(),
+    });
+  }
+
+  function referenceRows(registration: AdminRegistrationDto): AdminRegistrationDto[] {
+    return (data?.registrations ?? []).filter((row) => row.paymentReference === registration.paymentReference);
   }
 
   async function download() {
@@ -330,7 +348,7 @@ export function CompetitionRegistrations({ competitionId, onSessionExpired, onCh
                 onRowStatus={changeRowStatus}
                 onRowPayment={(registration, paymentStatus) =>
                   paymentStatus === 'credited'
-                    ? setToCredit(registration)
+                    ? setToCredit({ registration })
                     : void updateRow(registration, { paymentStatus })
                 }
                 onRowNote={setNoteFor}
@@ -353,16 +371,17 @@ export function CompetitionRegistrations({ competitionId, onSessionExpired, onCh
 
       {toCredit && (
         <CreditDialog
-          registration={toCredit}
+          registration={toCredit.registration}
           suggested={heldDepartureValue(
             competition.prices,
-            toCredit.category,
-            registrations.filter((row) => row.paymentReference === toCredit.paymentReference),
+            toCredit.registration.category,
+            referenceRows(toCredit.registration),
           )}
           onClose={() => setToCredit(null)}
           onSave={async (credit) => {
             setToCredit(null);
-            await updateRow(toCredit, { paymentStatus: 'credited', credit });
+            const { registration, status } = toCredit;
+            await updateRow(registration, status ? { status, credit } : { paymentStatus: 'credited', credit });
           }}
         />
       )}
@@ -438,8 +457,6 @@ function ReferenceCard({ group, prices, forceOpen, onRowStatus, onRowPayment, on
   const paidCount = group.activeRows.filter((row) => row.paymentStatus === 'paid').length;
   const dueRows = group.activeRows.filter((row) => row.paymentStatus === 'to_pay');
   const allPaid = paidCount > 0 && dueRows.length === 0;
-  // Cancelled départs included: their money too goes back to the archer.
-  const toRefund = group.rows.filter((row) => row.paymentStatus === 'to_refund').length;
   // What the archer still owes, as « Mon suivi » shows it (asked by Loïc, 2026-11-06): degressive prices, less what is
   // already paid.
   const due = dueRows.length > 0 ? amountDue(prices, first.category, group.activeRows) : null;
@@ -448,15 +465,13 @@ function ReferenceCard({ group, prices, forceOpen, onRowStatus, onRowPayment, on
     ...new Set(group.rows.flatMap((row) => (row.paymentMethod ? [PAYMENT_METHOD_LABELS[row.paymentMethod]] : []))),
   ];
   // Nothing left to do for this archer: every départ is paid (or has nothing to pay) and answered by the organizer
-  // (Validée or Plus de place), cancelled ones aside, and nothing is left to refund. Their card starts closed. It does
-  // not close by itself after a change, so the admin keeps seeing what they just did.
-  const finished =
-    toRefund === 0 &&
-    group.activeRows.every(
-      (row) =>
-        row.status === 'full' ||
-        (row.status === 'confirmed' && (row.paymentStatus === 'paid' || row.paymentStatus === 'nothing_due')),
-    );
+  // (Validée or Plus de place), cancelled ones aside. Their card starts closed. It does not close by itself after a
+  // change, so the admin keeps seeing what they just did.
+  const finished = group.activeRows.every(
+    (row) =>
+      row.status === 'full' ||
+      (row.status === 'confirmed' && (row.paymentStatus === 'paid' || row.paymentStatus === 'nothing_due')),
+  );
   const [open, setOpen] = useState(!finished);
   const expanded = open || forceOpen;
 
@@ -490,11 +505,6 @@ function ReferenceCard({ group, prices, forceOpen, onRowStatus, onRowPayment, on
                 </Badge>
               )}
               {first.clubPaysRegistrations && <Badge className='bg-green-100 text-green-900'>Payé par le club</Badge>}
-              {toRefund > 0 && (
-                <Badge className='bg-violet-100 text-violet-900'>
-                  {toRefund > 1 ? `${toRefund} départs à rembourser` : '1 départ à rembourser'}
-                </Badge>
-              )}
               {group.activeRows.some((row) => row.carpool) && (
                 <Badge className='bg-sky-100 text-sky-900'>
                   <CarIcon />
@@ -589,7 +599,7 @@ function DepartureRow({ registration, onStatus, onPayment, onNote }: DepartureRo
           </Select>
         )}
 
-        {/* Open on cancelled départs too: one paid then cancelled is refunded later. */}
+        {/* Open on cancelled départs too: a paid one can still be kept as credit by hand. */}
         <Select value={registration.paymentStatus} onValueChange={(value) => onPayment(value as PaymentStatus)}>
           <SelectTrigger aria-label={`Paiement du départ ${registration.departure}`} className='w-60 md:w-full'>
             <SelectValue />
@@ -599,7 +609,7 @@ function DepartureRow({ registration, onStatus, onPayment, onNote }: DepartureRo
               <SelectItem
                 key={paymentStatus}
                 value={paymentStatus}
-                disabled={!canChangePayment(registration.paymentStatus, paymentStatus)}
+                disabled={!canChangePayment(registration.status, registration.paymentStatus, paymentStatus)}
               >
                 <PaymentDot paymentStatus={paymentStatus} />
                 {PAYMENT_STATUS_LABELS[paymentStatus]}
@@ -626,7 +636,8 @@ function DepartureRow({ registration, onStatus, onPayment, onNote }: DepartureRo
               {registration.clubNote}
             </p>
           )}
-          {registration.updatedByName && <p>Modifié par {registration.updatedByName}</p>}
+          {/* Secondary: smaller than the rest (the user's choice, 2026-11-06). */}
+          {registration.updatedByName && <p className='text-xs'>Modifié par {registration.updatedByName}</p>}
         </div>
       )}
     </div>
@@ -689,13 +700,13 @@ type CreditDialogProps = {
   onSave: (credit: number) => Promise<void>;
 };
 
-/** « Gardé en avoir »: the money of a départ to refund stays at the club, for the archer's next registrations. */
+/** « Gardé en avoir »: the money of a paid départ that ended stays at the club, for the archer's next registrations. */
 function CreditDialog({ registration, suggested, onClose, onSave }: CreditDialogProps) {
   const [amount, setAmount] = useState(suggested === null ? '' : String(suggested).replace('.', ','));
   const value = Number(amount.trim().replace(',', '.'));
   // Euros and cents, nothing smaller: 6,5 or 6,50 but not 6,505.
   const valid = amount.trim() !== '' && value > 0 && Math.abs(Math.round(value * 100) - value * 100) < 1e-6;
-  const they = registration.sex === 'female' ? 'elle' : 'il';
+  const They = registration.sex === 'female' ? 'Elle' : 'Il';
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -710,8 +721,8 @@ function CreditDialog({ registration, suggested, onClose, onSave }: CreditDialog
           <DialogHeader>
             <DialogTitle>Garder ce départ en avoir ?</DialogTitle>
             <DialogDescription>
-              Au lieu de rembourser le départ {registration.departure} de {registration.fullName}, le club garde
-              l'argent : {they} pourra s'en servir pour payer une prochaine inscription, depuis le formulaire.
+              Le départ {registration.departure} de {registration.fullName} était payé : le club garde la somme en
+              avoir. {They} pourra s'en servir pour payer une prochaine inscription, depuis le formulaire.
             </DialogDescription>
           </DialogHeader>
           <div className='grid gap-2'>

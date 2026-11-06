@@ -219,23 +219,25 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
 - Status: Reçue → Transmise à l'organisateur → Validée, plus Plus de place and Annulée. A cancelled row never changes
   again (the archer registers again); any other change is allowed. Going back to Reçue and cancelling both ask for
   confirmation; cancelling adds "Annulée par le club le …" to the note. Each admin change writes `updated_by`.
-- Payment, stored, a menu: En attente de paiement (`to_pay`), Payé, Rien à payer, À rembourser, Remboursé, Gardé en
-  avoir (`credited`). A status change without a payment choice moves it (`paymentForStatus`): ending (full /
-  cancelled) turns unpaid into « Rien à payer » and paid into « À rembourser »; un-ending reverses it (except « Rien à
-  payer » when the club pays; « Gardé en avoir » becomes « Payé », see Credit); « Remboursé » stays.
+- Payment, stored, a menu: En attente de paiement (`to_pay`), Payé, Rien à payer, Gardé en avoir (`credited`).
+  Decided (2026-11-06): **no refunds** (« À rembourser » and « Remboursé » removed, migration `0020`): a paid départ
+  that ends is kept as credit. A status change without a payment choice moves it (`paymentForStatus`): ending (full /
+  cancelled) turns unpaid into « Rien à payer » and paid into « Gardé en avoir »; un-ending reverses it (except « Rien
+  à payer » when the club pays; « Gardé en avoir » becomes « Payé », see Credit).
 - Decided (2026-11-06, Loïc works on his phone): **no action on a whole reference**; every status and payment is
   changed départ by départ. Cancelled rows keep their status but their payment can change.
-- **Credit** (« avoir », asked 2026-10-30; decided: a secondary feature, invisible to whoever has none). Only a
-  départ « À rembourser » can become « Gardé en avoir » (`canChangePayment`), one at a time, with an amount the admin
-  confirms (prefilled with `heldDepartureValue`: what the départ added to the degressive price; typed when no price
-  fits). Balance = sum of `member_credits.amount_cents`; `registrations.credit_cents` is the amount of a `credited`
-  départ. The member sees it in « Mon suivi » and pays with it through the method `credit` (« Avec mon avoir »,
-  shown only with a credit, never remembered on the device). Decided: the credit pays **the whole competition or
-  nothing** (what `amountDue` gives, earlier unpaid départs there included; `credit_too_low`, `credit_price_unknown`
-  otherwise); those départs become « Payé ». Withdrawing a départ paid with credit gives its value back as credit.
-  Leaving « Gardé en avoir » takes the credit back only while the balance has it: refused for an admin's choice
-  (`credit_already_used`), « En attente de paiement » when un-ending the départ. Licenciés: badge « Avoir 9 € » and
-  « Remettre son avoir à zéro » (money given back).
+- **Credit** (« avoir », asked 2026-10-30). A paid départ that ends becomes « Gardé en avoir » by itself, for
+  `heldDepartureValue` (what it added to the degressive price); without a fitting price the server answers
+  `credit_amount_required` and the panel asks the amount first. By hand (`canChangePayment`), only a paid départ
+  already ended, with an amount the admin confirms. The archer withdrawing a paid départ (any method) gives it to the
+  credit the same way (it stays « Payé » without a price). Balance = sum of `member_credits.amount_cents`;
+  `registrations.credit_cents` is the amount of a `credited` départ. The member sees it in « Mon suivi » and pays with
+  it through the method `credit` (« Avec mon avoir », shown only with a credit, never remembered on the device).
+  Decided: the credit pays **the whole competition or nothing** (what `amountDue` gives, earlier unpaid départs there
+  included; `credit_too_low`, `credit_price_unknown` otherwise); those départs become « Payé ». Leaving « Gardé en
+  avoir » takes the credit back only while the balance has it: refused for an admin's choice (`credit_already_used`),
+  « En attente de paiement » when un-ending the départ. Licenciés: badge « Avoir 9 € » and « Remettre son avoir à
+  zéro » (money given back). Credit is violet everywhere (dot, badges, « Mon suivi »; the user's choice).
 
 ## Admin panel (`apps/client/src/admin/`)
 
@@ -243,13 +245,13 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
   `/admin/calendrier`. No router: the
   address is the only state (`pushState` + `popstate`), tabs are real links. `main.tsx` lazy-loads the member app or
   the admin app as separate chunks (also keeps chunks under Vite's 500 kB warning).
-- Inscriptions: competitions with registrations (badges « à transmettre », « en attente de paiement », « à
-  rembourser »), narrowed by a menu above the list (`LIST_FILTERS`, asked by Loïc 2026-10-11): by default « Avec des
-  départs en cours » hides those whose départs are all cancelled (unless a refund is due); also « quelque chose à
+- Inscriptions: competitions with registrations (badges « à transmettre », « en attente de paiement »), narrowed by
+  a menu above the list (`LIST_FILTERS`, asked by Loïc 2026-10-11): by default « Avec des départs en cours » hides
+  those whose départs are all cancelled; also « quelque chose à
   faire », one per status or payment state, and « Tous ». Then one card per payment reference, one line per départ
   (status menu, payment menu, note).
   Decided: a card starts closed only when nothing is left to do (every active départ full, or validated and paid or
-  with nothing to pay, nothing to refund); it never closes by itself. Search (name, licence, reference; accents ignored)
+  with nothing to pay); it never closes by itself. Search (name, licence, reference; accents ignored)
   and filters (status, payment).
 - **Excel file for the organizer** (`organizer-spreadsheet.ts`, layout of FFTA mandate grids): follows the panel's
   filters (the club usually sends only paid départs); never "Plus de place" or "Annulée". One line per archer and
@@ -269,7 +271,7 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
 - A competition's page (`competition-registrations.tsx`, max 6xl wide, roomy: 32 px between blocks, white cards with
   a shadow on the grey `bg-muted` page; the user found it cramped and low-contrast, 2026-10-25), top to bottom: title
   with "Mandat (PDF)"; one compact bar (`registrations-summary.tsx`; the user rejected a box per number): « À
-  faire : » then a chip per task left (« 4 à transmettre », « 2 en attente de paiement », « 1 à rembourser », the
+  faire : » then a chip per task left (« 4 à transmettre », « 2 en attente de paiement », the
   colors of the list on the left), each a button that shows those départs alone (a second click shows all), and on
   the right « À envoyer au club organisateur » with the amount; « Lu dans le mandat », a `<details>` closed by default
   with a one-line summary
@@ -411,7 +413,8 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
 
 Material Design baseline, without overdoing it:
 
-- Body text 16 px, nothing to read below 14 px (except the map credit).
+- Body text 16 px, nothing to read below 14 px (except the map credit, and « Modifié par » on a départ in the panel:
+  12 px, the user's choice 2026-11-06).
 - Buttons, selects, menu items and map controls are **40 px** tall, text 14 px. These sizes live in
   `components/ui/*`; new components must follow them.
 - `--muted-foreground` about 7:1, control borders `--input` 3:1. Hand cursor on every enabled button. Map dots have
