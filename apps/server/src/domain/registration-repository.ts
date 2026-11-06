@@ -67,6 +67,8 @@ export interface RegistrationRepository {
   forArcher(archerLicenceNumber: string): Promise<Registration[]>;
   /** Every row of the competition, cancelled ones included. */
   detailsForCompetition(competitionId: string): Promise<RegistrationDetails[]>;
+  /** Every row (cancelled ones included) of the references that have a départ to pay, still going. */
+  detailsOfReferencesToPay(): Promise<RegistrationDetails[]>;
   forPaymentReference(paymentReference: string): Promise<Registration[]>;
   findById(id: number): Promise<Registration | null>;
   /** The archer cancels the row; its payment may change with it (paid with credit: kept as credit again). */

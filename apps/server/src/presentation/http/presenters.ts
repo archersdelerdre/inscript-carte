@@ -2,6 +2,7 @@ import type {
   AdminCompetitionDto,
   AdminMemberDto,
   AdminRegistrationDto,
+  ArcherAmountsDueDto,
   CompetitionDto,
   CompetitionEditDto,
   CompetitionOverviewDto,
@@ -11,7 +12,7 @@ import type {
 } from '@inscript-carte/shared';
 
 import type { CompetitionOverview } from '../../application/admin-competition-overview.ts';
-import type { AdminCompetition } from '../../application/admin-registrations.ts';
+import type { AdminCompetition, ArcherAmountsDue } from '../../application/admin-registrations.ts';
 import type { ClubMember } from '../../application/club-members.ts';
 import type { MyRegistration } from '../../application/club-registrations.ts';
 import type { UpcomingCompetition } from '../../application/list-upcoming-competitions.ts';
@@ -207,5 +208,28 @@ export function toScraperRunDto(run: ScraperRun): ScraperRunDto {
     error: run.error,
     startedAt: run.startedAt.toISOString(),
     finishedAt: run.finishedAt?.toISOString() ?? null,
+  };
+}
+
+export function toArcherAmountsDueDto({
+  licenceNumber,
+  fullName,
+  total,
+  competitions,
+}: ArcherAmountsDue): ArcherAmountsDueDto {
+  return {
+    licenceNumber,
+    fullName,
+    total,
+    competitions: competitions.map(({ competition, paymentReference, amount, toPayCount, paymentMethod }) => ({
+      competitionId: competition.id,
+      title: competition.title,
+      startDate: competition.startDate,
+      endDate: competition.endDate,
+      paymentReference,
+      amount,
+      toPayCount,
+      paymentMethod,
+    })),
   };
 }

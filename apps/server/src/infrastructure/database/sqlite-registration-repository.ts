@@ -195,6 +195,22 @@ export class SqliteRegistrationRepository implements RegistrationRepository {
   }
 
   async detailsForCompetition(competitionId: string): Promise<RegistrationDetails[]> {
+    return this.#details((query) => query.where({ competition_ffta_id: competitionId }));
+  }
+
+  async detailsOfReferencesToPay(): Promise<RegistrationDetails[]> {
+    return this.#details((query) =>
+      query.whereIn(
+        'registrations.payment_reference',
+        this.#database('registrations')
+          .where({ payment_status: 'to_pay' })
+          .whereNotIn('status', ['full', 'cancelled'])
+          .select('payment_reference'),
+      ),
+    );
+  }
+
+  async #details(narrow: (query: Knex.QueryBuilder) => void): Promise<RegistrationDetails[]> {
     const rows: (RegistrationRow & {
       full_name: string;
       sex: Sex;
@@ -203,7 +219,7 @@ export class SqliteRegistrationRepository implements RegistrationRepository {
     })[] = await this.#database('registrations')
       .join('archers', 'archers.licence_number', 'registrations.archer_licence_number')
       .leftJoin('archers as editors', 'editors.licence_number', 'registrations.updated_by')
-      .where({ competition_ffta_id: competitionId })
+      .modify(narrow)
       .orderBy(['registrations.payment_reference', 'registrations.departure'])
       .select(
         'registrations.*',

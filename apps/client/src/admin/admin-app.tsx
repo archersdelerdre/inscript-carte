@@ -11,10 +11,11 @@ import { api } from '@/lib/api';
 import { AdminCompetitions } from './admin-competitions';
 import { CompetitionsPage } from './competitions-page';
 import { MembersPage } from './members-page';
+import { PaymentsPage } from './payments-page';
 import { ScraperPage } from './scraper-page';
 
 type Admin = AdminSessionResponse['admin'];
-type Section = 'registrations' | 'competitions' | 'members' | 'scraper';
+type Section = 'registrations' | 'payments' | 'competitions' | 'members' | 'scraper';
 /** Why the panel is closed, as the server says it. */
 type Closed = 'not_signed_in' | 'not_admin' | 'password_required';
 type Access = { kind: 'loading' } | { kind: 'open'; admin: Admin } | { kind: 'closed'; reason: Closed };
@@ -22,6 +23,7 @@ type Access = { kind: 'loading' } | { kind: 'open'; admin: Admin } | { kind: 'cl
 /** Each section is a page with its own address, so it can be bookmarked, reloaded and opened in a new tab. */
 const SECTIONS: Record<Section, { path: string; title: string }> = {
   registrations: { path: '/admin/inscriptions', title: 'Inscriptions' },
+  payments: { path: '/admin/paiements', title: 'Paiements' },
   competitions: { path: '/admin/concours', title: 'Concours' },
   members: { path: '/admin/licencies', title: 'Licenciés' },
   scraper: { path: '/admin/calendrier', title: 'Calendrier FFTA' },
@@ -100,6 +102,7 @@ export function AdminApp() {
         {ready && (
           <nav className='flex flex-wrap gap-1' aria-label='Rubriques'>
             <SectionLink section='registrations' active={section === 'registrations'} onNavigate={navigate} />
+            <SectionLink section='payments' active={section === 'payments'} onNavigate={navigate} />
             <SectionLink section='competitions' active={section === 'competitions'} onNavigate={navigate} />
             <SectionLink section='members' active={section === 'members'} onNavigate={navigate} />
             <SectionLink section='scraper' active={section === 'scraper'} onNavigate={navigate} />
@@ -135,6 +138,11 @@ export function AdminApp() {
       )}
       {ready && section === 'registrations' && (
         <AdminCompetitions selectedId={competitionId} onSelect={selectCompetition} onSessionExpired={checkAccess} />
+      )}
+      {ready && section === 'payments' && (
+        <div className='bg-muted min-h-0 flex-1 overflow-y-auto'>
+          <PaymentsPage onOpenCompetition={selectCompetition} onSessionExpired={checkAccess} />
+        </div>
       )}
       {ready && section === 'competitions' && (
         <div className='bg-muted min-h-0 flex-1 overflow-y-auto'>

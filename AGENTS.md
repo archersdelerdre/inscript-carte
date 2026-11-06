@@ -223,10 +223,8 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
   avoir (`credited`). A status change without a payment choice moves it (`paymentForStatus`): ending (full /
   cancelled) turns unpaid into « Rien à payer » and paid into « À rembourser »; un-ending reverses it (except « Rien à
   payer » when the club pays; « Gardé en avoir » becomes « Payé », see Credit); « Remboursé » stays.
-- Bulk actions on a reference only replace their source state (`REFERENCE_PAYMENT_FROM`): « Tout marquer comme payé »
-  (En attente → Payé), « Tout remettre en attente » (Payé → En attente), « Tout marquer comme remboursé » (À
-  rembourser → Remboursé, shown with 2+ to refund). Cancelled rows keep their status but their payment can change.
-  Untouched rows get no `updated_by`.
+- Decided (2026-11-06, Loïc works on his phone): **no action on a whole reference**; every status and payment is
+  changed départ by départ. Cancelled rows keep their status but their payment can change.
 - **Credit** (« avoir », asked 2026-10-30; decided: a secondary feature, invisible to whoever has none). Only a
   départ « À rembourser » can become « Gardé en avoir » (`canChangePayment`), one at a time, with an amount the admin
   confirms (prefilled with `heldDepartureValue`: what the départ added to the degressive price; typed when no price
@@ -241,7 +239,8 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
 
 ## Admin panel (`apps/client/src/admin/`)
 
-- Pages `/admin/inscriptions[/<ffta_id>]`, `/admin/concours`, `/admin/licencies`, `/admin/calendrier`. No router: the
+- Pages `/admin/inscriptions[/<ffta_id>]`, `/admin/paiements`, `/admin/concours`, `/admin/licencies`,
+  `/admin/calendrier`. No router: the
   address is the only state (`pushState` + `popstate`), tabs are real links. `main.tsx` lazy-loads the member app or
   the admin app as separate chunks (also keeps chunks under Vite's 500 kB warning).
 - Inscriptions: competitions with registrations (badges « à transmettre », « en attente de paiement », « à
@@ -258,8 +257,9 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
 - **« À envoyer au club organisateur »** (`AmountToSend` in `registrations-summary.tsx`, asked 2026-10-25), a tile: the
   sum of each archer's price for their paid départs (not "Plus de place" or "Annulée"), computed in the browser with
   the same `registrationPrice` as the Excel file. Ignores the panel filters. Archers without a fitting price are
-  counted apart with a warning, never guessed. Below it, smaller, the forecast (asked by Loïc, 2026-10-25): « Une fois
-  tous les départs en cours payés : … », the same sum over every départ in progress, whatever its payment state.
+  counted apart with a warning, never guessed. Below it, smaller, the forecast (asked by Loïc, 2026-10-25): « Quand
+  tous les inscrits auront payé : … » (reworded 2026-11-06, the user found the first one unclear), the same sum over
+  every départ in progress, whatever its payment state.
 - **Prices by category** (asked 2026-10-11, migration `0012` converted the old `audience`): each `MandatePrice` names
   the FFTA categories it applies to (`categories`, U11 to S3). The LLM copies every price line as written ("Jeunes" =
   U11 to U21, "Adultes" = S1 to S3, "Tous" = all eight), even when a category is in two lines. The code picks, per
@@ -274,8 +274,9 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
   the right « À envoyer au club organisateur » with the amount; « Lu dans le mandat », a `<details>` closed by default
   with a one-line summary
   (rhythms, départs, price range); then « Inscriptions · N départs en cours pour N archers », one toolbar (search, both
-  filters, Excel button) and the archer cards: name, category and badges on one line, then the reference; départ
-  rows on a light grey band.
+  filters, Excel button) and the archer cards: name, category and badges on one line (« 12 € à payer » while a départ
+  is to pay: `amountDue`, as in « Mon suivi », asked by Loïc 2026-11-06; « Montant à payer inconnu » without a fitting
+  price), then the reference; départ rows on a light grey band.
 - Concours (`competitions-page.tsx`, `AdminCompetitionOverview`): every upcoming competition, hidden ones included,
   rendered 100 rows at a time (a sentinel loads more on scroll; phones are slow with ~1 800 rows). Decided: problems
   show as short badges (plus « Modifié » when edited). Problems (`problemsOf`): no place, gone from the FFTA list,
@@ -289,6 +290,10 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
   FFTA details read only. A field that differs from the FFTA shows « Modifié », the FFTA value and « Revenir à la
   valeur FFTA ». Saving replaces every edit with the fields that differ (`checkOverrides`). Closing with unsaved
   changes asks first.
+- Paiements (`payments-page.tsx`, `AdminRegistrations.amountsDue`, asked by Loïc 2026-11-06): every archer who owes
+  the club something, all competitions together, biggest total first; per competition the reference, départs to pay,
+  method and `amountDue` (« Montant inconnu » without a fitting price, left out of the total). Read only: the title
+  opens the competition's page, where the départ is marked paid.
 - Licenciés: table with search, active/left filter and category filter (« Jeunes » U11–U21, « Adultes » S1–S3, or one
   category; asked by Loïc 2026-10-11), a "⋯" menu per row (deactivate, club pays, admin rights), import dialog.
 

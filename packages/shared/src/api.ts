@@ -26,7 +26,8 @@ export const API_ROUTES = {
   /** GET: the FFTA values, the admin's edits and the FFTA details. PUT: replaces every edit. */
   adminCompetitionOverrides: '/api/admin/competitions/:competitionId/overrides',
   adminRegistration: '/api/admin/registrations/:registrationId',
-  adminPaymentReference: '/api/admin/payment-references/:paymentReference',
+  /** GET: what each archer still owes the club, every competition together. */
+  adminAmountsDue: '/api/admin/amounts-due',
   adminMemberImport: '/api/admin/members/import',
   adminMembers: '/api/admin/members',
   adminMember: '/api/admin/members/:licenceNumber',
@@ -300,6 +301,34 @@ export type ListAdminCompetitionsResponse = {
   competitions: AdminCompetitionDto[];
 };
 
+/** What one archer owes the club for one competition (« Paiements » page). */
+export type CompetitionAmountDueDto = {
+  competitionId: string;
+  title: string;
+  startDate: string;
+  endDate: string;
+  paymentReference: string;
+  /** `null` when the mandate gives no price that fits. */
+  amount: number | null;
+  /** Départs « En attente de paiement ». */
+  toPayCount: number;
+  paymentMethod: PaymentMethod | null;
+};
+
+export type ArcherAmountsDueDto = {
+  licenceNumber: string;
+  fullName: string;
+  /** The known amounts, added, in euros. */
+  total: number;
+  /** Soonest first. */
+  competitions: CompetitionAmountDueDto[];
+};
+
+export type ListAmountsDueResponse = {
+  /** Every archer who still owes the club something, the biggest total first. */
+  archers: ArcherAmountsDueDto[];
+};
+
 /** Something an admin should know about one competition. `details` are French lines from the mandate reading. */
 export type CompetitionProblem =
   /** No position: not on the public map nor list. */
@@ -450,12 +479,6 @@ export type UpdateRegistrationRequest = {
   paymentStatus?: PaymentStatus;
   credit?: number;
   clubNote?: string | null;
-};
-
-/** Applied to every départ of the reference that is not cancelled. Never `credited`: one départ at a time. */
-export type UpdatePaymentReferenceRequest = {
-  status?: RegistrationStatus;
-  paymentStatus?: PaymentStatus;
 };
 
 /** One club member in the admin list. Never the birth date: the category is computed by the server. */

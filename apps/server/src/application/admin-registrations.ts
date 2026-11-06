@@ -1,9 +1,11 @@
 import {
+  amountDue,
   canChangePayment,
   canChangeStatus,
   PAYMENT_STATUSES,
   paymentForStatus,
   REGISTRATION_STATUSES,
+  type PaymentMethod,
   type PaymentStatus,
   type RegistrationStatus,
 } from '@inscript-carte/shared';
@@ -43,6 +45,26 @@ export type OrganizerList = {
   competition: Competition;
   registrations: RegistrationDetails[];
   responsible: Responsible;
+};
+
+/** What one archer owes for one competition: their payment reference there. */
+export type CompetitionAmountDue = {
+  competition: Competition;
+  paymentReference: string;
+  /** `amountDue`: `null` when the mandate gives no price that fits. */
+  amount: number | null;
+  toPayCount: number;
+  /** As chosen when registering; `null` before it was asked. */
+  paymentMethod: PaymentMethod | null;
+};
+
+export type ArcherAmountsDue = {
+  licenceNumber: string;
+  fullName: string;
+  /** The known amounts, added. */
+  total: number;
+  /** Soonest competition first. */
+  competitions: CompetitionAmountDue[];
 };
 
 /** The request body, as sent; every field is checked here. Missing fields stay as they are. */
@@ -120,6 +142,56 @@ export class AdminRegistrations {
   }
 
   /**
+   * Every archer who still owes the club something, whatever the competition (asked by Loïc, 2026-11-06): the biggest
+   * total first, then those whose amount is not known.
+   */
+  async amountsDue(): Promise<ArcherAmountsDue[]> {
+    const byReference = new Map<string, RegistrationDetails[]>();
+    for (const details of await this.#registrations.detailsOfReferencesToPay()) {
+      const reference = details.registration.paymentReference;
+      byReference.set(reference, [...(byReference.get(reference) ?? []), details]);
+    }
+    const archers = new Map<string, ArcherAmountsDue>();
+    const competitions = new Map<string, Competition | null>();
+    for (const [paymentReference, rows] of byReference) {
+      const [{ registration: first, fullName }] = rows as [RegistrationDetails, ...RegistrationDetails[]];
+      if (!competitions.has(first.competitionId)) {
+        competitions.set(first.competitionId, await this.#competitions.findById(first.competitionId));
+      }
+      const competition = competitions.get(first.competitionId);
+      if (!competition) continue;
+      const registrations = rows.map(({ registration }) => registration);
+      const toPay = registrations.filter(
+        ({ status, paymentStatus }) => paymentStatus === 'to_pay' && status !== 'full' && status !== 'cancelled',
+      );
+      const amount = amountDue(competition.prices, first.category, registrations);
+      const archer = archers.get(first.archerLicenceNumber) ?? {
+        licenceNumber: first.archerLicenceNumber,
+        fullName,
+        total: 0,
+        competitions: [],
+      };
+      archer.competitions.push({
+        competition,
+        paymentReference,
+        amount,
+        toPayCount: toPay.length,
+        paymentMethod: toPay.at(-1)?.paymentMethod ?? null,
+      });
+      archer.total = Math.round((archer.total + (amount ?? 0)) * 100) / 100;
+      archers.set(first.archerLicenceNumber, archer);
+    }
+    return [...archers.values()]
+      .map((archer) => ({
+        ...archer,
+        competitions: archer.competitions.toSorted((a, b) =>
+          a.competition.startDate.localeCompare(b.competition.startDate),
+        ),
+      }))
+      .toSorted((a, b) => b.total - a.total || a.fullName.localeCompare(b.fullName, 'fr'));
+  }
+
+  /**
    * The départs to send to the organizer (not cancelled, not refused for lack of places), by départ then name. The
    * panel's filters narrow it: usually only the paid départs are sent. `invalid` when a filter value is unknown.
    * The admin who asks is the club's contact on the file, with their stored email and phone.
@@ -155,7 +227,7 @@ export class AdminRegistrations {
   }
 
   async updateRegistration(admin: Archer, registrationId: number, form: RegistrationUpdateForm): Promise<UpdateResult> {
-    const update = parseUpdate(form, true);
+    const update = parseUpdate(form);
     if (!update) return { ok: false, reason: 'invalid_request' };
     const registration = await this.#registrations.findById(registrationId);
     if (!registration) return { ok: false, reason: 'not_found' };
@@ -175,51 +247,7 @@ export class AdminRegistrations {
     await this.#registrations.save([settled.change], admin.licenceNumber);
     return { ok: true };
   }
-
-  /** One archer pays all their départs of one competition together: the change applies to all of them. */
-  async updatePaymentReference(
-    admin: Archer,
-    paymentReference: string,
-    form: RegistrationUpdateForm,
-  ): Promise<UpdateResult> {
-    const update = parseUpdate(form, false);
-    // Credit is given one départ at a time, with its own amount.
-    if (!update || update.paymentStatus === 'credited') return { ok: false, reason: 'invalid_request' };
-    const registrations = await this.#registrations.forPaymentReference(paymentReference);
-    if (registrations.length === 0) return { ok: false, reason: 'not_found' };
-    const today = this.#clock.today();
-    // One reference belongs to one archer.
-    const archer = await this.#archers.findByLicenceNumber(registrations[0]!.archerLicenceNumber);
-    const clubPays = archer?.clubPaysRegistrations ?? false;
-    let creditCents = archer?.creditCents ?? 0;
-    const changes: RegistrationChange[] = [];
-    for (const registration of registrations) {
-      const rowUpdate = forReferenceRow(registration, update);
-      if (!rowUpdate) continue;
-      const settled = settleCredit(
-        registration,
-        changeOf(registration, rowUpdate, today, clubPays),
-        rowUpdate,
-        creditCents,
-      );
-      if (!settled) return { ok: false, reason: 'credit_already_used' };
-      changes.push(settled.change);
-      creditCents = settled.creditCents;
-    }
-    if (changes.length > 0) await this.#registrations.save(changes, admin.licenceNumber);
-    return { ok: true };
-  }
 }
-
-/** For a whole reference, a payment state only replaces these ones: « Tout marquer remboursé » leaves « Payé » as is. */
-const REFERENCE_PAYMENT_FROM: Record<PaymentStatus, readonly PaymentStatus[]> = {
-  to_pay: ['paid'],
-  paid: ['to_pay'],
-  nothing_due: ['to_pay'],
-  to_refund: ['refunded'],
-  refunded: ['to_refund'],
-  credited: [],
-};
 
 function summarize(
   competition: Competition,
@@ -240,22 +268,8 @@ function summarize(
   return { competition, isFinished: isFinished(competition, today), statusCounts, toPayCount, toRefundCount };
 }
 
-/**
- * One row's part of a reference change. Cancelled départs keep their status (the archer registers again instead),
- * but their payment can still change: one paid then cancelled is refunded too. `null` when the row is left
- * untouched, so it does not show this admin as the last one who changed it.
- */
-function forReferenceRow(registration: Registration, update: RegistrationUpdate): RegistrationUpdate | null {
-  const rowUpdate: RegistrationUpdate = {};
-  if (update.status && registration.status !== 'cancelled') rowUpdate.status = update.status;
-  if (update.paymentStatus && REFERENCE_PAYMENT_FROM[update.paymentStatus].includes(registration.paymentStatus)) {
-    rowUpdate.paymentStatus = update.paymentStatus;
-  }
-  return Object.keys(rowUpdate).length > 0 ? rowUpdate : null;
-}
-
 /** `null` when the form is not valid or changes nothing. */
-function parseUpdate(form: RegistrationUpdateForm, allowNote: boolean): RegistrationUpdate | null {
+function parseUpdate(form: RegistrationUpdateForm): RegistrationUpdate | null {
   const update: RegistrationUpdate = {};
   if (form.status !== undefined) {
     const status = REGISTRATION_STATUSES.find((known) => known === form.status);
@@ -274,7 +288,7 @@ function parseUpdate(form: RegistrationUpdateForm, allowNote: boolean): Registra
     update.creditCents = cents;
   }
   if (form.clubNote !== undefined) {
-    if (!allowNote || (form.clubNote !== null && typeof form.clubNote !== 'string')) return null;
+    if (form.clubNote !== null && typeof form.clubNote !== 'string') return null;
     const note = form.clubNote?.trim() ?? '';
     if (note.length > MAX_CLUB_NOTE_LENGTH) return null;
     update.clubNote = note || null;

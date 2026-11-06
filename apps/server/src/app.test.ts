@@ -11,6 +11,7 @@ import type {
   ListAdminMembersResponse,
   ListCompetitionRegistrantsResponse,
   ListCompetitionsResponse,
+  ListAmountsDueResponse,
   ListMyRegistrationsResponse,
   MemberExportErrorResponse,
   MemberImportResponse,
@@ -820,7 +821,7 @@ describe('admin sign-in', () => {
       ['GET', `/api/admin/competitions/${SALLE}/registrations`],
       ['GET', `/api/admin/competitions/${SALLE}/export`],
       ['PATCH', '/api/admin/registrations/1'],
-      ['PATCH', '/api/admin/payment-references/R-0001'],
+      ['GET', '/api/admin/amounts-due'],
       ['GET', '/api/admin/members'],
       ['GET', '/api/admin/members/import'],
       ['POST', '/api/admin/members/import'],
@@ -863,7 +864,8 @@ describe('admin registrations', () => {
       cookie: await signIn(ADULT),
       body: form({ distance: 'nationales' }),
     });
-    await call('/api/admin/payment-references/R-0002', { method: 'PATCH', cookie, body: { paymentStatus: 'paid' } });
+    const [, , adult] = await adminRegistrations(cookie);
+    await call(`/api/admin/registrations/${adult!.id}`, { method: 'PATCH', cookie, body: { paymentStatus: 'paid' } });
 
     const { competitions } = (await (
       await call('/api/admin/competitions', { cookie })
@@ -983,44 +985,9 @@ describe('admin registrations', () => {
       const response = await call(`/api/admin/registrations/${first!.id}`, { method: 'PATCH', cookie, body });
       expect([body, response.status]).toEqual([body, 400]);
     }
-    const noteOnReference = await call('/api/admin/payment-references/R-0001', {
-      method: 'PATCH',
-      cookie,
-      body: { clubNote: 'Une note' },
-    });
-    expect(noteOnReference.status).toBe(400);
     expect(
       (await call('/api/admin/registrations/9999', { method: 'PATCH', cookie, body: { status: 'full' } })).status,
     ).toBe(404);
-    expect(
-      (await call('/api/admin/payment-references/R-9999', { method: 'PATCH', cookie, body: { status: 'full' } }))
-        .status,
-    ).toBe(404);
-  });
-
-  test('changes every départ of one payment reference at once, skipping cancelled ones', async () => {
-    await registerBoth();
-    const [first] = await adminRegistrations(cookie);
-    await call(`/api/admin/registrations/${first!.id}`, { method: 'PATCH', cookie, body: { status: 'cancelled' } });
-
-    const response = await call('/api/admin/payment-references/R-0001', {
-      method: 'PATCH',
-      cookie,
-      body: { status: 'sent_to_organizer', paymentStatus: 'paid' },
-    });
-    expect(response.status).toBe(204);
-
-    expect(
-      (await adminRegistrations(cookie)).map(({ paymentReference, status, paymentStatus }) => [
-        paymentReference,
-        status,
-        paymentStatus,
-      ]),
-    ).toEqual([
-      ['R-0001', 'cancelled', 'nothing_due'],
-      ['R-0001', 'sent_to_organizer', 'paid'],
-      ['R-0002', 'received', 'to_pay'],
-    ]);
   });
 
   test('the payment follows the status: nothing to pay or to refund when a départ ends, back when it does not', async () => {
@@ -1036,10 +1003,10 @@ describe('admin registrations', () => {
     const patch = (id: number, body: object) =>
       call(`/api/admin/registrations/${id}`, { method: 'PATCH', cookie, body });
 
-    // Not paid, then « Plus de place »: nothing to pay. Marking the whole reference paid leaves it so.
+    // Not paid, then « Plus de place »: nothing to pay.
     await patch(first!.id, { status: 'full' });
     expect(await counts()).toEqual([2, 0]);
-    await call('/api/admin/payment-references/R-0001', { method: 'PATCH', cookie, body: { paymentStatus: 'paid' } });
+    await patch(second!.id, { paymentStatus: 'paid' });
     expect(await payments()).toEqual(['nothing_due', 'paid', 'to_pay']);
 
     // Paid, then « Plus de place »: to refund, until the club says it refunded.
@@ -1060,13 +1027,9 @@ describe('admin registrations', () => {
     const payments = async () => (await adminRegistrations(cookie)).map(({ paymentStatus }) => paymentStatus);
     expect(await payments()).toEqual(['nothing_due', 'nothing_due', 'to_pay']);
 
-    for (const reference of ['R-0001', 'R-0002']) {
-      await call(`/api/admin/payment-references/${reference}`, { method: 'PATCH', cookie, body: { status: 'full' } });
-      await call(`/api/admin/payment-references/${reference}`, {
-        method: 'PATCH',
-        cookie,
-        body: { status: 'received' },
-      });
+    for (const row of await adminRegistrations(cookie)) {
+      await call(`/api/admin/registrations/${row.id}`, { method: 'PATCH', cookie, body: { status: 'full' } });
+      await call(`/api/admin/registrations/${row.id}`, { method: 'PATCH', cookie, body: { status: 'received' } });
     }
     expect(await payments()).toEqual(['nothing_due', 'nothing_due', 'to_pay']);
 
@@ -1095,7 +1058,7 @@ describe('admin registrations', () => {
     });
     await registerBoth();
     const youth = await signIn(YOUTH);
-    const [, second, adults] = await adminRegistrations(cookie);
+    const [first, second, adults] = await adminRegistrations(cookie);
     const patch = (id: number, body: object) =>
       call(`/api/admin/registrations/${id}`, { method: 'PATCH', cookie, body });
     const credit = async () =>
@@ -1108,7 +1071,8 @@ describe('admin registrations', () => {
         body: form({ departures, paymentMethod: 'credit', ...extra }),
       });
 
-    await call('/api/admin/payment-references/R-0001', { method: 'PATCH', cookie, body: { paymentStatus: 'paid' } });
+    // Both départs of the youth paid.
+    for (const row of [first, second]) await patch(row!.id, { paymentStatus: 'paid' });
     await patch(second!.id, { status: 'full' });
     // Only a départ to refund, and with its amount.
     expect((await patch(second!.id, { paymentStatus: 'credited' })).status).toBe(400);
@@ -1145,51 +1109,47 @@ describe('admin registrations', () => {
     expect(await credit()).toBe(0);
   });
 
-  test('« Tout marquer remboursé » refunds the départs to refund, cancelled ones included, and nothing else', async () => {
-    await registerBoth();
-    const [first] = await adminRegistrations(cookie);
-    const patch = (id: number, body: object) =>
-      call(`/api/admin/registrations/${id}`, { method: 'PATCH', cookie, body });
-    await call('/api/admin/payment-references/R-0001', { method: 'PATCH', cookie, body: { paymentStatus: 'paid' } });
-    await patch(first!.id, { status: 'cancelled' });
-    expect((await adminRegistrations(cookie)).map(({ paymentStatus }) => paymentStatus)).toEqual([
-      'to_refund',
-      'paid',
-      'to_pay',
-    ]);
-
-    await call('/api/admin/payment-references/R-0001', {
-      method: 'PATCH',
-      cookie,
-      body: { paymentStatus: 'refunded' },
+  test('lists what each archer still owes, every competition together, the biggest total first', async () => {
+    await database('competition_mandates').insert({
+      ffta_id: SALLE,
+      mandate_url: 'https://extranet.ffta.fr/salle.pdf',
+      status: 'parsed',
+      data: JSON.stringify({
+        departures: [],
+        prices: [
+          { categories: ['S1', 'S2', 'S3'], departures: 1, amountEuros: 9 },
+          { categories: ['U11', 'U13', 'U15', 'U18', 'U21'], departures: 1, amountEuros: 6 },
+          { categories: ['U11', 'U13', 'U15', 'U18', 'U21'], departures: 2, amountEuros: 10 },
+        ],
+        foamTargets: 'not_mentioned',
+        evidence: {},
+      }),
+      read_at: new Date().toISOString(),
     });
-    expect(
-      (await adminRegistrations(cookie)).map(({ status, paymentStatus, updatedByName }) => [
-        status,
-        paymentStatus,
-        updatedByName !== null,
-      ]),
-    ).toEqual([
-      ['cancelled', 'refunded', true],
-      ['received', 'paid', true],
-      ['received', 'to_pay', false],
-    ]);
-  });
-
-  test('a whole payment reference can go back to "Reçue"', async () => {
     await registerBoth();
-    await call('/api/admin/payment-references/R-0001', { method: 'PATCH', cookie, body: { status: 'confirmed' } });
-
-    const response = await call('/api/admin/payment-references/R-0001', {
-      method: 'PATCH',
-      cookie,
-      body: { status: 'received' },
+    await call(`/api/competitions/${EXTERIEUR}/registrations`, {
+      method: 'POST',
+      cookie: await signIn(ADULT),
+      body: form({ distance: 'nationales' }),
     });
-    expect(response.status).toBe(204);
-    expect((await adminRegistrations(cookie)).slice(0, 2).map(({ status }) => status)).toEqual([
-      'received',
-      'received',
+    const owed = async () =>
+      ((await (await call('/api/admin/amounts-due', { cookie })).json()) as ListAmountsDueResponse).archers.map(
+        ({ fullName, total, competitions }) => [fullName, total, competitions.map(({ amount }) => amount)],
+      );
+
+    // No price for the outdoor competition: listed, but not added to the total.
+    expect(await owed()).toEqual([
+      ['MARTIN LOU', 10, [10]],
+      ['DUPONT JEANNE', 9, [9, null]],
     ]);
+    // The 1st départ paid: what is left is the degressive difference; all paid, the archer leaves the list.
+    const [first, second] = await adminRegistrations(cookie);
+    const pay = (id: number) =>
+      call(`/api/admin/registrations/${id}`, { method: 'PATCH', cookie, body: { paymentStatus: 'paid' } });
+    await pay(first!.id);
+    expect((await owed())[1]).toEqual(['MARTIN LOU', 4, [4]]);
+    await pay(second!.id);
+    expect((await owed()).map(([name]) => name)).toEqual(['DUPONT JEANNE']);
   });
 
   test('the archer can no longer withdraw a départ the club has sent', async () => {
@@ -1287,9 +1247,9 @@ describe('admin registrations', () => {
 
   test('the export follows the panel filters, for example only the paid départs', async () => {
     await registerBoth();
-    const [, second] = await adminRegistrations(cookie);
+    const [, second, adult] = await adminRegistrations(cookie);
     await call(`/api/admin/registrations/${second!.id}`, { method: 'PATCH', cookie, body: { status: 'confirmed' } });
-    await call('/api/admin/payment-references/R-0002', { method: 'PATCH', cookie, body: { paymentStatus: 'paid' } });
+    await call(`/api/admin/registrations/${adult!.id}`, { method: 'PATCH', cookie, body: { paymentStatus: 'paid' } });
     const exported = async (query: string) => {
       const response = await call(`/api/admin/competitions/${SALLE}/export?${query}`, { cookie });
       const [header, ...lines] = (await readSheet(Buffer.from(await response.arrayBuffer()))).slice(8, -1);

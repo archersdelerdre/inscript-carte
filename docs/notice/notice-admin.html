@@ -135,16 +135,13 @@
         sinon, l'archer choisit un autre mode de paiement. S'il retire lui-même un départ payé ainsi, la somme revient
         sur son avoir. Un avoir déjà utilisé ne peut plus être retiré du départ qui l'a créé.
       </p>
-      <h3>Actions sur toute une fiche</h3>
+      <h3>La fiche d'un archer</h3>
       <ul>
         <li>
-          Dès que l'archer a deux départs ou plus : <b>Statut de tous les départs</b>,
-          <b>Tout marquer comme payé</b> (ou <b>Tout remettre en attente de paiement</b>). Seuls les départs concernés
-          changent ; les départs annulés gardent leur statut.
-        </li>
-        <li>
-          <b>Tout marquer comme remboursé</b> apparaît lorsque deux départs ou plus sont « À rembourser », y compris des
-          départs annulés.
+          Tant qu'un départ est « En attente de paiement », la mention <b>12 € à payer</b> s'affiche à côté du nom : le
+          montant que l'archer doit encore, d'après les tarifs du mandat, comme dans son « Mon suivi ». Sans tarif pour
+          sa catégorie, elle indique <b>Montant à payer inconnu</b>. Le statut et le paiement se changent départ par
+          départ.
         </li>
         <li>
           Le crayon ajoute une <b>note du club</b>, visible par l'archer dans « Mon suivi ». Chaque modification indique
@@ -202,7 +199,16 @@
         reste visible mais les archers ne peuvent pas s'inscrire.
       </p>
 
-      <h2>3. Concours</h2>
+      <h2>3. Paiements</h2>
+      <p>
+        La liste de tous les archers qui doivent encore de l'argent au club, tous concours confondus, du plus gros
+        montant au plus petit. Pour chacun : le total, puis une ligne par concours (dates, référence R-…, nombre de
+        départs en attente, mode de paiement choisi et montant). Un concours sans tarif pour la catégorie de l'archer
+        indique « Montant inconnu » et ne compte pas dans le total. Le titre d'un concours ouvre sa page d'inscriptions
+        : c'est là que le départ se marque « Payé ». La recherche accepte un nom, un numéro de licence ou une référence.
+      </p>
+
+      <h2>4. Concours</h2>
       <p>
         Le tableau liste tous les concours à venir, y compris ceux que le public ne voit pas. La colonne
         <b>Problèmes</b> les signale en quelques mots ; cliquez sur une ligne pour lire le détail.
@@ -241,7 +247,7 @@
         <b>Revenir à la valeur FFTA</b>.
       </p>
 
-      <h2>4. Licenciés</h2>
+      <h2>5. Licenciés</h2>
       <ul>
         <li>
           <b>Mettre à jour la liste</b> : sur l'extranet FFTA, exportez la liste des licenciés du club (fichier Excel
@@ -281,7 +287,7 @@
         </li>
       </ul>
 
-      <h2>5. Calendrier FFTA</h2>
+      <h2>6. Calendrier FFTA</h2>
       <ul>
         <li>
           Le calendrier est mis à jour <b>automatiquement chaque nuit</b> (vers 3 h) : nouveaux concours, concours

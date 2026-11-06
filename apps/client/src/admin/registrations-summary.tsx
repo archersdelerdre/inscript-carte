@@ -121,11 +121,11 @@ function AmountToSend({ competition, going }: { competition: AdminCompetitionDto
         <span className='text-muted-foreground'>
           {paid.length === 0
             ? 'Aucun départ payé pour le moment.'
-            : `${paid.length} ${paid.length > 1 ? 'départs payés' : 'départ payé'}, ${now.archerCount} ${now.archerCount > 1 ? 'archers' : 'archer'}`}
+            : `Pour ${paid.length > 1 ? `les ${paid.length} départs déjà payés` : 'le seul départ déjà payé'} (${now.archerCount} ${now.archerCount > 1 ? 'archers' : 'archer'}).`}
         </span>
         {competition.prices && going.length > paid.length && (
           <span className='text-muted-foreground'>
-            Une fois tous les départs en cours payés :{' '}
+            Quand tous les inscrits auront payé :{' '}
             <strong className='text-foreground font-semibold whitespace-nowrap'>{formatEuros(forecast.total)}</strong>
           </span>
         )}

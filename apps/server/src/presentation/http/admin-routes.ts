@@ -7,6 +7,7 @@ import {
   type GrantAdminResponse,
   type ListAdminCompetitionsResponse,
   type ListAdminMembersResponse,
+  type ListAmountsDueResponse,
   type MemberExportErrorResponse,
   type MemberImportResponse,
   type MemberImportStatusResponse,
@@ -30,6 +31,7 @@ import { MemberExportError } from '../../infrastructure/members/ffta-member-expo
 import { error, readJson, STATUS_BY_REASON, type ClientAddressSource } from './http.ts';
 import {
   toAdminCompetitionDto,
+  toArcherAmountsDueDto,
   toAdminMemberDto,
   toAdminRegistrationDto,
   toCompetitionEditDto,
@@ -194,19 +196,13 @@ export function createAdminRoutes({
       }),
     },
 
-    [API_ROUTES.adminPaymentReference]: {
-      PATCH: asAdmin(async (request: BunRequest<typeof API_ROUTES.adminPaymentReference>, admin) => {
-        const body = await readJson(request);
-        if (!body) return error('invalid_request', 400);
-        return updated(
-          await adminRegistrations.updatePaymentReference(admin, request.params.paymentReference, {
-            status: body.status,
-            paymentStatus: body.paymentStatus,
-          }),
-        );
-      }),
+    [API_ROUTES.adminAmountsDue]: {
+      GET: asAdmin(async () =>
+        Response.json({
+          archers: (await adminRegistrations.amountsDue()).map(toArcherAmountsDueDto),
+        } satisfies ListAmountsDueResponse),
+      ),
     },
-
     [API_ROUTES.adminMembers]: {
       GET: asAdmin(async () =>
         Response.json({ members: (await clubMembers.list()).map(toAdminMemberDto) } satisfies ListAdminMembersResponse),

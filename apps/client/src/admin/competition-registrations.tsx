@@ -1,4 +1,5 @@
 import {
+  amountDue,
   apiPath,
   API_ROUTES,
   BOW_TYPE_LABELS,
@@ -15,9 +16,9 @@ import {
   REGISTRATION_STATUSES,
   type AdminCompetitionRegistrationsResponse,
   type AdminRegistrationDto,
+  type MandatePrice,
   type PaymentStatus,
   type RegistrationStatus,
-  type UpdatePaymentReferenceRequest,
   type UpdateRegistrationRequest,
 } from '@inscript-carte/shared';
 import { cn } from 'cn';
@@ -137,26 +138,12 @@ export function CompetitionRegistrations({ competitionId, onSessionExpired, onCh
     api(apiPath(API_ROUTES.adminRegistration, { registrationId: registration.id }), { method: 'PATCH', body }).then(
       afterChange,
     );
-  const updateReference = (paymentReference: string, body: UpdatePaymentReferenceRequest) =>
-    api(apiPath(API_ROUTES.adminPaymentReference, { paymentReference }), { method: 'PATCH', body }).then(afterChange);
 
   function changeRowStatus(registration: AdminRegistrationDto, status: RegistrationStatus) {
     const apply = () => updateRow(registration, { status });
     const needsConfirmation = status === 'cancelled' || (status === 'received' && registration.status !== 'received');
     if (!needsConfirmation) return void apply();
     setPendingChange({ status, label: `le départ ${registration.departure} de ${registration.fullName}`, apply });
-  }
-
-  function changeReferenceStatus(group: Group, status: RegistrationStatus) {
-    const apply = () => updateReference(group.paymentReference, { status });
-    const needsConfirmation =
-      status === 'cancelled' || (status === 'received' && group.activeRows.some((row) => row.status !== 'received'));
-    if (!needsConfirmation) return void apply();
-    setPendingChange({
-      status,
-      label: `tous les départs de ${group.fullName} (${group.paymentReference})`,
-      apply,
-    });
   }
 
   async function download() {
@@ -338,6 +325,7 @@ export function CompetitionRegistrations({ competitionId, onSessionExpired, onCh
             <li key={group.paymentReference}>
               <ReferenceCard
                 group={group}
+                prices={competition.prices}
                 forceOpen={query.trim() !== ''}
                 onRowStatus={changeRowStatus}
                 onRowPayment={(registration, paymentStatus) =>
@@ -346,8 +334,6 @@ export function CompetitionRegistrations({ competitionId, onSessionExpired, onCh
                     : void updateRow(registration, { paymentStatus })
                 }
                 onRowNote={setNoteFor}
-                onReferenceStatus={(status) => changeReferenceStatus(group, status)}
-                onReferencePayment={(paymentStatus) => void updateReference(group.paymentReference, { paymentStatus })}
               />
             </li>
           ))}
@@ -412,7 +398,7 @@ type Group = {
   licenceNumber: string;
   /** The rows that match the filters. */
   rows: AdminRegistrationDto[];
-  /** Every row of the reference that is not cancelled, shown or not: the reference actions change all of them. */
+  /** Every row of the reference that is not cancelled, shown or not: what the archer owes counts all of them. */
   activeRows: AdminRegistrationDto[];
 };
 
@@ -438,35 +424,25 @@ function groupByReference(shown: AdminRegistrationDto[], all: AdminRegistrationD
 
 type ReferenceCardProps = {
   group: Group;
+  /** The mandate's prices, for what the archer still owes. */
+  prices: MandatePrice[] | null;
   /** While searching, every card found is open. */
   forceOpen: boolean;
   onRowStatus: (registration: AdminRegistrationDto, status: RegistrationStatus) => void;
   onRowPayment: (registration: AdminRegistrationDto, paymentStatus: PaymentStatus) => void;
   onRowNote: (registration: AdminRegistrationDto) => void;
-  onReferenceStatus: (status: RegistrationStatus) => void;
-  onReferencePayment: (paymentStatus: PaymentStatus) => void;
 };
 
-function ReferenceCard({
-  group,
-  forceOpen,
-  onRowStatus,
-  onRowPayment,
-  onRowNote,
-  onReferenceStatus,
-  onReferencePayment,
-}: ReferenceCardProps) {
+function ReferenceCard({ group, prices, forceOpen, onRowStatus, onRowPayment, onRowNote }: ReferenceCardProps) {
   const [first] = group.rows as [AdminRegistrationDto, ...AdminRegistrationDto[]];
   const paidCount = group.activeRows.filter((row) => row.paymentStatus === 'paid').length;
   const dueRows = group.activeRows.filter((row) => row.paymentStatus === 'to_pay');
   const allPaid = paidCount > 0 && dueRows.length === 0;
   // Cancelled départs included: their money too goes back to the archer.
   const toRefund = group.rows.filter((row) => row.paymentStatus === 'to_refund').length;
-  // The reference actions are only worth showing when they change more than one départ.
-  const showReferenceActions = group.activeRows.length > 1;
-  const referenceStatuses = REGISTRATION_STATUSES.filter((status) =>
-    group.activeRows.every((row) => canChangeStatus(row.status, status)),
-  );
+  // What the archer still owes, as « Mon suivi » shows it (asked by Loïc, 2026-11-06): degressive prices, less what is
+  // already paid.
+  const due = dueRows.length > 0 ? amountDue(prices, first.category, group.activeRows) : null;
   // Each request of the reference may have chosen another way to pay.
   const paymentMethods = [
     ...new Set(group.rows.flatMap((row) => (row.paymentMethod ? [PAYMENT_METHOD_LABELS[row.paymentMethod]] : []))),
@@ -508,6 +484,11 @@ function ReferenceCard({
                   Tout est payé · {paidCount} {paidCount > 1 ? 'départs' : 'départ'}
                 </Badge>
               )}
+              {dueRows.length > 0 && (
+                <Badge className='bg-amber-100 text-amber-900'>
+                  {due === null ? 'Montant à payer inconnu' : `${formatEuros(due)} à payer`}
+                </Badge>
+              )}
               {first.clubPaysRegistrations && <Badge className='bg-green-100 text-green-900'>Payé par le club</Badge>}
               {toRefund > 0 && (
                 <Badge className='bg-violet-100 text-violet-900'>
@@ -542,38 +523,6 @@ function ReferenceCard({
             </span>
           </span>
         </button>
-        {(showReferenceActions || toRefund > 1) && (
-          <div className='flex flex-wrap gap-2'>
-            {showReferenceActions && (
-              <Select value='' onValueChange={(value) => onReferenceStatus(value as RegistrationStatus)}>
-                <SelectTrigger
-                  aria-label={`Statut de tous les départs de ${group.paymentReference}`}
-                  className='bg-background'
-                >
-                  <SelectValue placeholder='Statut de tous les départs' />
-                </SelectTrigger>
-                <SelectContent>
-                  {referenceStatuses.map((status) => (
-                    <SelectItem key={status} value={status}>
-                      <StatusDot status={status} />
-                      {REGISTRATION_STATUS_LABELS[status]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            {showReferenceActions && (paidCount > 0 || dueRows.length > 0) && (
-              <Button variant='outline' onClick={() => onReferencePayment(allPaid ? 'to_pay' : 'paid')}>
-                {allPaid ? 'Tout remettre en attente de paiement' : 'Tout marquer comme payé'}
-              </Button>
-            )}
-            {toRefund > 1 && (
-              <Button variant='outline' onClick={() => onReferencePayment('refunded')}>
-                Tout marquer comme remboursé
-              </Button>
-            )}
-          </div>
-        )}
       </header>
 
       {expanded && (
