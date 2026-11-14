@@ -122,6 +122,7 @@ export function createRoutes({
           distance: body.distance,
           contact: body.contact,
           paymentMethod: body.paymentMethod,
+          organizerNote: body.organizerNote,
         });
         if (!result.ok) return error(result.reason, STATUS_BY_REASON[result.reason]);
         const { ok: _, ...created } = result;

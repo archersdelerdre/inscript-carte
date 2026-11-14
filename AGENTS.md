@@ -117,6 +117,12 @@ Inner layers never import outer ones. The domain may import types and rules from
   Never edit an applied one.
 - `archers.email` / `phone`: storage only, set by hand, used for the exporting admin in the Excel file; never shown,
   never touched by the member import.
+- `archers.organizer_note` (migration `0022`, asked by Loïc 2026-11-14): what the archer wants every organizer to know
+  (a handicap, a wheelchair…), at most 300 characters (`organizerNoteOf`). Written in the registration form (« 
+  Information pour les organisateurs », prefilled from the profile, saved with the registration; the user's choice)
+  or by an admin from the Licenciés "⋯" menu; never touched by the import. Shown on the archer's card in the panel and
+  in the organizer's Excel file. Health data: only the archer, admins and that file see it; never in « Voir les
+  inscrits », never in logs.
 - Two processes write (server and scraper): `busy_timeout = 5000`, short transactions.
 - **Personal data** (members' birth dates, minors): `*.sqlite` is git-ignored. Never print names, birth dates,
   emails or phones in logs or tool output: counts only. Birth dates never reach the client, not even admins (the
@@ -265,7 +271,8 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
   Never shown to the archer.
 - **Excel file for the organizer** (`organizer-spreadsheet.ts`, layout of FFTA mandate grids): follows the panel's
   filters (the club usually sends only paid départs); never "Plus de place" or "Annulée". One line per archer and
-  bow; Montant from the mandate prices (`registrationPrice`, `shared/src/pricing.ts`); empty when no price fits.
+  bow; Montant from the mandate prices (`registrationPrice`, `shared/src/pricing.ts`); empty when no price fits. A
+  last column « Remarques » (the archer's `organizer_note`) only when an archer of the file has one.
 - **« À envoyer au club organisateur »** (`AmountToSend` in `registrations-summary.tsx`, asked 2026-10-25), a tile: the
   sum of each archer's price for their paid départs (not "Plus de place" or "Annulée"), computed in the browser with
   the same `registrationPrice` as the Excel file, **less what was already « Réglé à l'organisateur »** (shown below as

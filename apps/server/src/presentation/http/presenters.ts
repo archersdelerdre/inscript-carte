@@ -58,6 +58,7 @@ export function toSignedInArcher(archer: Archer, isAdmin: boolean): SignedInArch
     isAdmin,
     clubPaysRegistrations: archer.clubPaysRegistrations,
     hasPassword: archer.hasPassword,
+    organizerNote: archer.organizerNote,
   };
 }
 
@@ -153,7 +154,7 @@ export function toCompetitionEditDto(
 }
 
 export function toAdminRegistrationDto(
-  { registration, fullName, sex, updatedByName, clubPaysRegistrations }: RegistrationDetails,
+  { registration, fullName, sex, updatedByName, clubPaysRegistrations, organizerNote }: RegistrationDetails,
   competition: Competition,
 ): AdminRegistrationDto {
   return {
@@ -179,6 +180,7 @@ export function toAdminRegistrationDto(
     clubPaysRegistrations,
     credit: registration.creditCents === null ? null : registration.creditCents / 100,
     organizerPaidOn: registration.organizerPaidOn,
+    organizerNote,
   };
 }
 
@@ -194,6 +196,7 @@ export function toAdminMemberDto({ archer, category, isAdmin }: ClubMember): Adm
     clubPaysRegistrations: archer.clubPaysRegistrations,
     hasPassword: archer.hasPassword,
     credit: archer.creditCents / 100,
+    organizerNote: archer.organizerNote,
   };
 }
 

@@ -1,5 +1,6 @@
 import {
   API_ROUTES,
+  organizerNoteOf,
   type AdminCompetitionRegistrationsResponse,
   type CompetitionEditResponse,
   type CompetitionOverviewResponse,
@@ -235,15 +236,18 @@ export function createAdminRoutes({
       PATCH: asAdmin(async (request: BunRequest<typeof API_ROUTES.adminMember>, admin) => {
         const body = await readJson(request);
         const { isActive, clubPaysRegistrations, clearCredit } = body ?? {};
+        const organizerNote = body?.organizerNote === undefined ? undefined : organizerNoteOf(body.organizerNote);
         const changes = {
           ...(typeof isActive === 'boolean' && { isActive }),
           ...(typeof clubPaysRegistrations === 'boolean' && { clubPaysRegistrations }),
           ...(clearCredit === true && { clearCredit: true as const }),
+          ...(organizerNote !== undefined && { organizerNote }),
         };
         if (
           !isBooleanOrMissing(isActive) ||
           !isBooleanOrMissing(clubPaysRegistrations) ||
           (clearCredit !== undefined && clearCredit !== true) ||
+          (body?.organizerNote !== undefined && organizerNote === undefined) ||
           !Object.keys(changes).length
         ) {
           return error('invalid_request', 400);

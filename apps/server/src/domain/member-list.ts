@@ -64,7 +64,7 @@ export interface MemberListRepository {
   removePassword(licenceNumber: string): Promise<boolean>;
 }
 
-export type MemberChanges = Partial<Pick<Archer, 'isActive' | 'clubPaysRegistrations'>> & {
+export type MemberChanges = Partial<Pick<Archer, 'isActive' | 'clubPaysRegistrations' | 'organizerNote'>> & {
   /** The club gave the credit back (or wrote it off): it goes to zero. */
   readonly clearCredit?: true;
 };

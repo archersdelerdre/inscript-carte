@@ -31,6 +31,8 @@ type ArcherLine = {
   distance: string;
   trispot: boolean;
   departures: Set<number>;
+  /** The archer's note for organizers (a handicap…). */
+  note: string | null;
 };
 
 /**
@@ -68,6 +70,8 @@ export async function organizerSpreadsheet(
     (a, b) => a - b,
   );
   const lines = archerLines(registrations);
+  // Only when an archer of the file wrote one: the grid stays as the mandate's otherwise.
+  const withNotes = lines.some((line) => line.note !== null);
   const lineAmounts = amounts(lines, competition);
   // Unknown for one archer: no total rather than a wrong one.
   const total = lineAmounts.includes(null) ? null : lineAmounts.reduce<number>((sum, amount) => sum + (amount ?? 0), 0);
@@ -80,6 +84,7 @@ export async function organizerSpreadsheet(
     ...departures.map((departure) => departureTitle(departure, departureLabel(competition, departure))),
     'Trispot',
     'Montant',
+    ...(withNotes ? ['Remarques'] : []),
   ];
   const dates = `${toFrenchDate(competition.startDate)}${competition.endDate === competition.startDate ? '' : ` au ${toFrenchDate(competition.endDate)}`}`;
 
@@ -103,11 +108,13 @@ export async function organizerSpreadsheet(
       ...departures.map((departure): Cell => ({ value: line.departures.has(departure) ? 'X' : '', ...CENTERED })),
       { value: line.trispot ? 'Oui' : 'Non', ...CENTERED },
       amountCell(lineAmounts[index]!),
+      ...(withNotes ? [{ value: line.note ?? '', ...BOX, wrap: true }] : []),
     ]),
     [
       { value: 'Total', ...BOLD, ...BOX },
-      ...header.slice(1, -1).map((): Cell => ({ value: '', ...BOX })),
+      ...header.slice(1, withNotes ? -2 : -1).map((): Cell => ({ value: '', ...BOX })),
       amountCell(total, BOLD),
+      ...(withNotes ? [{ value: '', ...BOX }] : []),
     ],
   ];
 
@@ -123,6 +130,7 @@ export async function organizerSpreadsheet(
       ...departures.map(() => ({ width: competition.departures ? 14 : 10 })),
       { width: 9 },
       { width: 12 },
+      ...(withNotes ? [{ width: 40 }] : []),
     ],
   }).toBuffer();
 }
@@ -130,7 +138,7 @@ export async function organizerSpreadsheet(
 /** By name, then first départ. The rows come one per départ; the grid wants one per archer and bow. */
 function archerLines(registrations: readonly RegistrationDetails[]): ArcherLine[] {
   const lines = new Map<string, ArcherLine>();
-  for (const { registration, fullName, sex } of registrations) {
+  for (const { registration, fullName, sex, organizerNote } of registrations) {
     const key = [
       registration.archerLicenceNumber,
       registration.bowType,
@@ -151,6 +159,7 @@ function archerLines(registrations: readonly RegistrationDetails[]): ArcherLine[
       distance: registration.distance ? DISTANCE_LABELS[registration.distance] : '',
       trispot: registration.trispot,
       departures: new Set([registration.departure]),
+      note: organizerNote,
     });
   }
   return [...lines.values()].toSorted(

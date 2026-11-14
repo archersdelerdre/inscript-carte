@@ -21,6 +21,7 @@ import * as inscriptarcUrl from './0018-inscriptarc-url.ts';
 import * as memberCredit from './0019-member-credit.ts';
 import * as noRefunds from './0020-no-refunds.ts';
 import * as organizerPayment from './0021-organizer-payment.ts';
+import * as organizerNote from './0022-organizer-note.ts';
 
 /** Listed explicitly so migrations survive `bun build`. Append new ones at the end; never rename. */
 const migrations: Record<string, Knex.Migration> = {
@@ -45,6 +46,7 @@ const migrations: Record<string, Knex.Migration> = {
   '0019-member-credit': memberCredit,
   '0020-no-refunds': noRefunds,
   '0021-organizer-payment': organizerPayment,
+  '0022-organizer-note': organizerNote,
 };
 
 export const migrationSource: Knex.MigrationSource<string> = {

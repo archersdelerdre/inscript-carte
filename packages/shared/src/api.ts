@@ -174,6 +174,8 @@ export type SignedInArcher = {
   clubPaysRegistrations: boolean;
   /** The member added a password: the « Mot de passe » button offers to change or remove it. */
   hasPassword: boolean;
+  /** What the archer wants organizers to know: the form shows it, to keep or change. */
+  organizerNote: string | null;
 };
 
 /** Adding a password sends `currentPassword: null`; changing it needs the current one. */
@@ -200,6 +202,11 @@ export type RegistrationRequest = {
   contact: string | null;
   /** `null` only when the club pays the archer's registrations. `credit` only while the archer has some. */
   paymentMethod: PaymentMethod | null;
+  /**
+   * Saved on the archer's profile and sent to every organizer with their registrations (`null` or blank removes it,
+   * missing leaves it as it is). At most `MAX_ORGANIZER_NOTE_LENGTH` characters.
+   */
+  organizerNote?: string | null;
 };
 
 export type RegistrationCreatedResponse = {
@@ -472,6 +479,8 @@ export type AdminRegistrationDto = {
   credit: number | null;
   /** The day the club paid the organizer for this départ (`YYYY-MM-DD`); `null` when not yet. */
   organizerPaidOn: string | null;
+  /** The archer's note for organizers, from their profile. */
+  organizerNote: string | null;
 };
 
 export type AdminCompetitionRegistrationsResponse = {
@@ -508,6 +517,7 @@ export type AdminMemberDto = {
   hasPassword: boolean;
   /** In euros; `0`: none. */
   credit: number;
+  organizerNote: string | null;
 };
 
 export type ListAdminMembersResponse = {
@@ -519,7 +529,13 @@ export type ListAdminMembersResponse = {
  * At least one field. `isActive` holds until the next FFTA import; `clubPaysRegistrations` is never touched by it.
  * `clearCredit`: the club gave the member's credit back (or wrote it off): it goes to `0`.
  */
-export type UpdateMemberRequest = { isActive?: boolean; clubPaysRegistrations?: boolean; clearCredit?: true };
+export type UpdateMemberRequest = {
+  isActive?: boolean;
+  clubPaysRegistrations?: boolean;
+  clearCredit?: true;
+  /** `null` or blank removes it. */
+  organizerNote?: string | null;
+};
 
 export type GrantAdminResponse = {
   /**

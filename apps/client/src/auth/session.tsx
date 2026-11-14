@@ -29,6 +29,8 @@ type SessionContextValue = {
   sessionExpired: () => void;
   /** After the archer added, changed or removed their password (« Mot de passe » in the header). */
   setHasPassword: (hasPassword: boolean) => void;
+  /** After a registration saved the archer's note for organizers: the next form shows it. */
+  setOrganizerNote: (organizerNote: string | null) => void;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -67,10 +69,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (hasPassword: boolean) => setArcher((current) => current && { ...current, hasPassword }),
     [],
   );
+  const setOrganizerNote = useCallback(
+    (organizerNote: string | null) => setArcher((current) => current && { ...current, organizerNote }),
+    [],
+  );
 
   const value = useMemo<SessionContextValue>(
-    () => ({ archer, withArcher, signOut, sessionExpired, setHasPassword }),
-    [archer, withArcher, signOut, sessionExpired, setHasPassword],
+    () => ({ archer, withArcher, signOut, sessionExpired, setHasPassword, setOrganizerNote }),
+    [archer, withArcher, signOut, sessionExpired, setHasPassword, setOrganizerNote],
   );
 
   return (

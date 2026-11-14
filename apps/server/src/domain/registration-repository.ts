@@ -28,6 +28,8 @@ export type RegistrationDetails = {
   readonly sex: Sex;
   readonly updatedByName: string | null;
   readonly clubPaysRegistrations: boolean;
+  /** The archer's note for organizers, from their profile. */
+  readonly organizerNote: string | null;
 };
 
 export type RegistrationCount = {

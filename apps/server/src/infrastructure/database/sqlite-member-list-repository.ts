@@ -19,6 +19,7 @@ type ArcherRow = {
   club_pays_registrations: 0 | 1;
   has_password: 0 | 1;
   credit_cents: number;
+  organizer_note: string | null;
 };
 
 /** SQLite limits the number of values in one statement. */
@@ -106,6 +107,7 @@ export class SqliteMemberListRepository implements MemberListRepository {
           ...(changes.clubPaysRegistrations !== undefined && {
             club_pays_registrations: changes.clubPaysRegistrations,
           }),
+          ...(changes.organizerNote !== undefined && { organizer_note: changes.organizerNote }),
           updated_at: transaction.fn.now(),
         });
       if (changed === 0) return false;
@@ -143,6 +145,7 @@ async function readArchers(database: Knex | Knex.Transaction): Promise<Archer[]>
     'club_pays_registrations',
     database.raw('password_hash is not null as has_password'),
     creditCentsColumn(database),
+    'organizer_note',
   );
   return rows.map((row) => ({
     licenceNumber: row.licence_number,
@@ -153,5 +156,6 @@ async function readArchers(database: Knex | Knex.Transaction): Promise<Archer[]>
     clubPaysRegistrations: row.club_pays_registrations === 1,
     hasPassword: row.has_password === 1,
     creditCents: row.credit_cents,
+    organizerNote: row.organizer_note,
   }));
 }

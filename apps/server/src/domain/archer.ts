@@ -19,10 +19,15 @@ export type Archer = {
    * registrations and what admins gave back.
    */
   readonly creditCents: number;
+  /**
+   * What the member wants every organizer to know (a handicap, a wheelchair…), for the organizer's Excel file. Health
+   * data: only the member, admins and that file see it, never logs.
+   */
+  readonly organizerNote: string | null;
 };
 
 /** What the FFTA export knows: it never carries the club's own data. */
-export type ExportedMember = Omit<Archer, 'clubPaysRegistrations' | 'hasPassword' | 'creditCents'>;
+export type ExportedMember = Omit<Archer, 'clubPaysRegistrations' | 'hasPassword' | 'creditCents' | 'organizerNote'>;
 
 /** Stored only for the organizer's Excel file ("Responsable"), never shown in the app. */
 export type ArcherContact = {

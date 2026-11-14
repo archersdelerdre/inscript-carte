@@ -1,6 +1,7 @@
 import {
   AGE_CATEGORIES,
   AGE_CATEGORY_LABELS,
+  MAX_ORGANIZER_NOTE_LENGTH,
   apiPath,
   API_ROUTES,
   categoryLabel,
@@ -22,6 +23,7 @@ import {
   EllipsisVerticalIcon,
   SearchIcon,
   KeyRoundIcon,
+  NotebookPenIcon,
   ShieldOffIcon,
   ShieldPlusIcon,
   UploadIcon,
@@ -60,6 +62,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { api, type ApiResult } from '@/lib/api';
 import { formatDateTime } from '@/lib/dates';
 import { formatEuros } from '@/lib/euros';
@@ -125,6 +128,7 @@ export function MembersPage({ currentLicenceNumber, onSessionExpired }: Props) {
   const [importOpen, setImportOpen] = useState(false);
   const [pending, setPending] = useState<{ action: MemberAction; member: AdminMemberDto } | null>(null);
   const [granted, setGranted] = useState<{ member: AdminMemberDto; password: string } | null>(null);
+  const [noteFor, setNoteFor] = useState<AdminMemberDto | null>(null);
 
   const showResult = useCallback(
     <T,>(apply: (data: T) => void) =>
@@ -165,6 +169,17 @@ export function MembersPage({ currentLicenceNumber, onSessionExpired }: Props) {
       if (action === 'deactivate' || action === 'reactivate') body = { isActive: action === 'reactivate' };
       result = await api(apiPath(API_ROUTES.adminMember, { licenceNumber }), { method: 'PATCH', body });
     }
+    if (!result.ok && result.error === 'admin_sign_in_required') return onSessionExpired();
+    setMessage(result.ok ? null : ERROR_MESSAGES[result.error]);
+    reload();
+  }
+
+  async function saveNote(member: AdminMemberDto, organizerNote: string | null) {
+    setNoteFor(null);
+    const result = await api(apiPath(API_ROUTES.adminMember, { licenceNumber: member.licenceNumber }), {
+      method: 'PATCH',
+      body: { organizerNote } satisfies UpdateMemberRequest,
+    });
     if (!result.ok && result.error === 'admin_sign_in_required') return onSessionExpired();
     setMessage(result.ok ? null : ERROR_MESSAGES[result.error]);
     reload();
@@ -341,6 +356,12 @@ export function MembersPage({ currentLicenceNumber, onSessionExpired }: Props) {
                                 Remettre son avoir à zéro
                               </DropdownMenuItem>
                             )}
+                            <DropdownMenuItem onSelect={() => setNoteFor(member)}>
+                              <NotebookPenIcon />
+                              {member.organizerNote
+                                ? 'Modifier l’information pour les organisateurs'
+                                : 'Ajouter une information pour les organisateurs'}
+                            </DropdownMenuItem>
                             {member.isAdmin ? (
                               <DropdownMenuItem
                                 variant='destructive'
@@ -386,7 +407,68 @@ export function MembersPage({ currentLicenceNumber, onSessionExpired }: Props) {
       {granted && (
         <GrantedPasswordDialog member={granted.member} password={granted.password} onClose={() => setGranted(null)} />
       )}
+      {noteFor && (
+        <OrganizerNoteDialog
+          member={noteFor}
+          onClose={() => setNoteFor(null)}
+          onSave={(note) => void saveNote(noteFor, note)}
+        />
+      )}
     </main>
+  );
+}
+
+type OrganizerNoteDialogProps = {
+  member: AdminMemberDto;
+  onClose: () => void;
+  onSave: (organizerNote: string | null) => void;
+};
+
+/**
+ * The member's note for organizers, written by an admin for them (members also write it in the registration form). It
+ * goes in the organizer's Excel file.
+ */
+function OrganizerNoteDialog({ member, onClose, onSave }: OrganizerNoteDialogProps) {
+  const [note, setNote] = useState(member.organizerNote ?? '');
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <form
+          className='grid gap-4'
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave(note.trim() || null);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Information pour les organisateurs</DialogTitle>
+            <DialogDescription>
+              {member.fullName}. Elle va dans la colonne {'«\u00a0Remarques\u00a0»'} du fichier Excel envoyé aux
+              organisateurs, et {member.sex === 'female' ? 'elle' : 'il'} la retrouve dans le formulaire d'inscription.
+              Laissez vide pour la retirer.
+            </DialogDescription>
+          </DialogHeader>
+          <div className='grid gap-2'>
+            <Label htmlFor='member-organizer-note'>Information</Label>
+            <Textarea
+              id='member-organizer-note'
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              maxLength={MAX_ORGANIZER_NOTE_LENGTH}
+              rows={3}
+              autoFocus
+            />
+          </div>
+          <DialogFooter>
+            <Button type='button' variant='outline' onClick={onClose}>
+              Annuler
+            </Button>
+            <Button type='submit'>Enregistrer</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

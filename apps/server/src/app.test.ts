@@ -151,6 +151,7 @@ describe('sign-in', () => {
         isAdmin: false,
         clubPaysRegistrations: false,
         hasPassword: false,
+        organizerNote: null,
       },
     });
 
@@ -910,6 +911,7 @@ describe('admin registrations', () => {
       clubPaysRegistrations: false,
       credit: null,
       organizerPaidOn: null,
+      organizerNote: null,
     });
   });
 
@@ -1289,6 +1291,40 @@ describe('admin registrations', () => {
     ]);
   });
 
+  test('the archer’s note for organizers is kept on their profile and goes in a « Remarques » column', async () => {
+    const youth = await signIn(YOUTH);
+    const register = (departures: number[], extra: object) =>
+      call(`/api/competitions/${SALLE}/registrations`, {
+        method: 'POST',
+        cookie: youth,
+        body: form({ departures, ...extra }),
+      });
+    const sheet = async () => {
+      const response = await call(`/api/admin/competitions/${SALLE}/export`, { cookie });
+      const [header, ...lines] = (await readSheet(Buffer.from(await response.arrayBuffer()))).slice(8, -1);
+      const column = header!.indexOf('Remarques');
+      return column === -1 ? null : lines.map((line) => [line[0], line[column]]);
+    };
+
+    expect((await register([1], { organizerNote: 'x'.repeat(301) })).status).toBe(400);
+    await register([1], { organizerNote: '  Tire en fauteuil roulant.  ' });
+    // A later request without the field leaves it as it is.
+    await register([2], {});
+    await call(`/api/competitions/${SALLE}/registrations`, {
+      method: 'POST',
+      cookie: await signIn(ADULT),
+      body: form(),
+    });
+    expect(await sheet()).toEqual([
+      ['DUPONT JEANNE', null],
+      ['MARTIN LOU', 'Tire en fauteuil roulant.'],
+    ]);
+
+    // An admin can change it for the archer; once nobody has one, the column goes.
+    await call(`/api/admin/members/${YOUTH.licenceNumber}`, { method: 'PATCH', cookie, body: { organizerNote: ' ' } });
+    expect(await sheet()).toBeNull();
+  });
+
   test('the export follows the panel filters, for example only the paid départs', async () => {
     await registerBoth();
     const [, second, adult] = await adminRegistrations(cookie);
@@ -1338,6 +1374,7 @@ describe('member list', () => {
         clubPaysRegistrations: false,
         hasPassword: false,
         credit: 0,
+        organizerNote: null,
       },
       {
         licenceNumber: ADULT.licenceNumber,
@@ -1350,6 +1387,7 @@ describe('member list', () => {
         // The admin's password is their member password.
         hasPassword: true,
         credit: 0,
+        organizerNote: null,
       },
       {
         licenceNumber: YOUTH.licenceNumber,
@@ -1361,6 +1399,7 @@ describe('member list', () => {
         clubPaysRegistrations: false,
         hasPassword: true,
         credit: 0,
+        organizerNote: null,
       },
     ]);
   });

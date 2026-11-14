@@ -4,6 +4,7 @@ import {
   BOW_TYPES,
   DISTANCES,
   heldDepartureValue,
+  organizerNoteOf,
   PAYMENT_METHODS,
   type AgeCategory,
   type BowType,
@@ -13,6 +14,7 @@ import {
   type Sex,
 } from '@inscript-carte/shared';
 
+import type { ArcherRepository } from '../domain/archer-repository.ts';
 import { birthYear, type Archer } from '../domain/archer.ts';
 import { toFrenchDate } from '../domain/calendar-date.ts';
 import type { CompetitionRepository } from '../domain/competition-repository.ts';
@@ -31,6 +33,8 @@ export type RegistrationForm = {
   distance: unknown;
   contact: unknown;
   paymentMethod: unknown;
+  /** The archer's note for organizers, saved on their profile; missing leaves it as it is. */
+  organizerNote?: unknown;
 };
 
 export type RegisterResult =
@@ -78,11 +82,18 @@ export type WithdrawResult = { ok: true } | { ok: false; reason: 'not_found' | '
 export class ClubRegistrations {
   readonly #competitions: CompetitionRepository;
   readonly #registrations: RegistrationRepository;
+  readonly #archers: ArcherRepository;
   readonly #clock: Clock;
 
-  constructor(competitions: CompetitionRepository, registrations: RegistrationRepository, clock: Clock) {
+  constructor(
+    competitions: CompetitionRepository,
+    registrations: RegistrationRepository,
+    archers: ArcherRepository,
+    clock: Clock,
+  ) {
     this.#competitions = competitions;
     this.#registrations = registrations;
+    this.#archers = archers;
     this.#clock = clock;
   }
 
@@ -97,6 +108,7 @@ export class ClubRegistrations {
     const distance = DISTANCES.find((value) => value === form.distance) ?? null;
     const distanceValid = competition.discipline === 'exterieur' ? distance !== null : form.distance === null;
     const contact = typeof form.contact === 'string' ? form.contact.trim() : null;
+    const organizerNote = form.organizerNote === undefined ? archer.organizerNote : organizerNoteOf(form.organizerNote);
     if (
       !departures ||
       typeof form.trispot !== 'boolean' ||
@@ -106,7 +118,8 @@ export class ClubRegistrations {
       (paymentMethod === 'credit' && archer.clubPaysRegistrations) ||
       !distanceValid ||
       (form.contact !== null && contact === null) ||
-      (contact !== null && contact.length > MAX_CONTACT_LENGTH)
+      (contact !== null && contact.length > MAX_CONTACT_LENGTH) ||
+      organizerNote === undefined
     ) {
       return { ok: false, reason: 'invalid_request' };
     }
@@ -147,6 +160,10 @@ export class ClubRegistrations {
       creditUsedCents,
     });
     if (!result.ok) return result;
+    // On the archer's profile: every organizer's file has it, this competition's and the next ones.
+    if (organizerNote !== archer.organizerNote) {
+      await this.#archers.saveOrganizerNote(archer.licenceNumber, organizerNote);
+    }
     return {
       ok: true,
       departures: departures.map(({ departure }) => departure),

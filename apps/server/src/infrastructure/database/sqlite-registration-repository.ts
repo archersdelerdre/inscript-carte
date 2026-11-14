@@ -217,6 +217,7 @@ export class SqliteRegistrationRepository implements RegistrationRepository {
       sex: Sex;
       updated_by_name: string | null;
       club_pays_registrations: 0 | 1;
+      organizer_note: string | null;
     })[] = await this.#database('registrations')
       .join('archers', 'archers.licence_number', 'registrations.archer_licence_number')
       .leftJoin('archers as editors', 'editors.licence_number', 'registrations.updated_by')
@@ -227,6 +228,7 @@ export class SqliteRegistrationRepository implements RegistrationRepository {
         'archers.full_name',
         'archers.sex',
         'archers.club_pays_registrations',
+        'archers.organizer_note',
         'editors.full_name as updated_by_name',
       );
     return rows.map((row) => ({
@@ -235,6 +237,7 @@ export class SqliteRegistrationRepository implements RegistrationRepository {
       sex: row.sex,
       updatedByName: row.updated_by_name,
       clubPaysRegistrations: row.club_pays_registrations === 1,
+      organizerNote: row.organizer_note,
     }));
   }
 

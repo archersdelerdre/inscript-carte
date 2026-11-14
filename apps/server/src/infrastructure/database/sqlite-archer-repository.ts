@@ -14,6 +14,7 @@ type ArcherRow = {
   club_pays_registrations: 0 | 1;
   password_hash: string | null;
   credit_cents: number;
+  organizer_note: string | null;
 };
 
 export class SqliteArcherRepository implements ArcherRepository {
@@ -37,6 +38,7 @@ export class SqliteArcherRepository implements ArcherRepository {
           clubPaysRegistrations: row.club_pays_registrations === 1,
           hasPassword: row.password_hash !== null,
           creditCents: row.credit_cents,
+          organizerNote: row.organizer_note,
         }
       : null;
   }
@@ -59,5 +61,11 @@ export class SqliteArcherRepository implements ArcherRepository {
     await this.#database('archers')
       .where({ licence_number: licenceNumber })
       .update({ password_hash: passwordHash, updated_at: this.#database.fn.now() });
+  }
+
+  async saveOrganizerNote(licenceNumber: string, note: string | null): Promise<void> {
+    await this.#database('archers')
+      .where({ licence_number: licenceNumber })
+      .update({ organizer_note: note, updated_at: this.#database.fn.now() });
   }
 }

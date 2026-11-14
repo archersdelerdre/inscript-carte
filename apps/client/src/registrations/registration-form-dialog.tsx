@@ -7,6 +7,7 @@ import {
   categoryLabel,
   DISTANCE_LABELS,
   DISTANCES,
+  MAX_ORGANIZER_NOTE_LENGTH,
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHODS,
   type BowType,
@@ -36,6 +37,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { api } from '@/lib/api';
 import { formatDateRange, formatDay } from '@/lib/dates';
@@ -62,7 +64,7 @@ type Props = {
 };
 
 export function RegistrationFormDialog({ competition, archer, onClose, onRegistered }: Props) {
-  const { sessionExpired } = useSession();
+  const { sessionExpired, setOrganizerNote } = useSession();
   const [departures, setDepartures] = useState<string[]>([]);
   const [taken, setTaken] = useState<number[]>([]);
   const [bowType, setBowType] = useState<BowType>(
@@ -84,6 +86,8 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
   );
   /** The archer's credit, in euros: « Avec mon avoir » is offered only when there is some. */
   const [credit, setCredit] = useState(0);
+  // From the archer's profile: shown again at each registration, to keep or change.
+  const [organizerNote, setNote] = useState(archer.organizerNote ?? '');
   const [message, setMessage] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [created, setCreated] = useState<RegistrationCreatedResponse | null>(null);
@@ -128,6 +132,7 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
       distance: isExterieur && distance ? distance : null,
       contact: contact.trim() || null,
       paymentMethod: clubPays || !paymentMethod ? null : paymentMethod,
+      organizerNote: organizerNote.trim() || null,
     };
     const result = await api<RegistrationCreatedResponse>(
       apiPath(API_ROUTES.competitionRegistrations, { competitionId: competition.id }),
@@ -142,6 +147,7 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
     localStorage.setItem(STORAGE.contact, contact.trim());
     if (!clubPays && paymentMethod && paymentMethod !== 'credit')
       localStorage.setItem(STORAGE.paymentMethod, paymentMethod);
+    setOrganizerNote(organizerNote.trim().replaceAll(/\s+/g, ' ') || null);
     setCreated(result.data);
     onRegistered();
   }
@@ -368,6 +374,27 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
                 autoComplete='tel'
                 maxLength={200}
               />
+            </div>
+
+            <div className='grid gap-2'>
+              <Label htmlFor='organizer-note'>
+                <span>
+                  Information pour les organisateurs{' '}
+                  <span className='text-muted-foreground font-normal'>(facultatif)</span>
+                </span>
+              </Label>
+              <Textarea
+                id='organizer-note'
+                value={organizerNote}
+                onChange={(event) => setNote(event.target.value)}
+                maxLength={MAX_ORGANIZER_NOTE_LENGTH}
+                rows={2}
+                aria-describedby='organizer-note-help'
+              />
+              <p id='organizer-note-help' className='text-muted-foreground text-sm'>
+                Par exemple un handicap, un fauteuil ou un besoin d'accompagnement. Elle est gardée pour vos prochaines
+                inscriptions ; seuls les responsables du club et les organisateurs la voient.
+              </p>
             </div>
 
             {message && (

@@ -32,6 +32,7 @@ import {
   EllipsisVerticalIcon,
   ExternalLinkIcon,
   FileTextIcon,
+  InfoIcon,
   MessageSquareTextIcon,
   PencilIcon,
   SearchIcon,
@@ -588,6 +589,15 @@ function ReferenceCard({
               <span aria-hidden>·</span>
               <span className='whitespace-nowrap'>inscrit le {formatDateTime(first.createdAt)}</span>
             </span>
+            {/* The archer's own note: it goes in the organizer's file, « Remarques » column. */}
+            {first.organizerNote && (
+              <span className='flex gap-1.5 text-sm'>
+                <InfoIcon className='text-muted-foreground mt-0.5 size-4 shrink-0' />
+                <span>
+                  <span className='text-muted-foreground'>Pour l’organisateur :</span> {first.organizerNote}
+                </span>
+              </span>
+            )}
           </span>
         </button>
         {showOrganizer && (

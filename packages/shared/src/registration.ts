@@ -40,6 +40,18 @@ export function canChangeStatus(from: RegistrationStatus, to: RegistrationStatus
   return from === to || from !== 'cancelled';
 }
 
+/** The archer's note for organizers (a handicap, a wheelchair…): one or two sentences. */
+export const MAX_ORGANIZER_NOTE_LENGTH = 300;
+
+/** Trimmed, `null` when empty; `undefined` when not a valid note (not text, or too long). */
+export function organizerNoteOf(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== 'string') return undefined;
+  const note = value.trim().replaceAll(/\s+/g, ' ');
+  if (note.length > MAX_ORGANIZER_NOTE_LENGTH) return undefined;
+  return note || null;
+}
+
 /**
  * Stored and chosen by the club (a menu in the panel, asked 2026-10-10). "Rien à payer" belongs to a départ the club
  * no longer counts on ("Plus de place", "Annulée") that was never paid. Decided (2026-11-06): no refunds; a paid

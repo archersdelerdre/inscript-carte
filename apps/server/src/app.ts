@@ -55,7 +55,7 @@ export function createApp(database: Knex, clock: Clock, scraperRuns: ScraperRuns
       passwordHasher,
       clock,
     ),
-    clubRegistrations: new ClubRegistrations(competitions, registrations, clock),
+    clubRegistrations: new ClubRegistrations(competitions, registrations, archers, clock),
     adminAccounts: new AdminAccounts(archers, admins, passwordHasher),
     adminRegistrations: new AdminRegistrations(competitions, registrations, archers, clock),
     adminCompetitionOverview: new AdminCompetitionOverview(
