@@ -19,7 +19,7 @@ import {
   type RegistrationRequest,
   type SignedInArcher,
 } from '@inscript-carte/shared';
-import { CheckIcon, FileTextIcon } from 'lucide-react';
+import { CheckIcon, ChevronRightIcon, FileTextIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { useSession } from '@/auth/session';
@@ -363,39 +363,42 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
               </div>
             )}
 
-            <div className='grid gap-2'>
-              <Label htmlFor='contact'>
-                Téléphone ou e-mail <span className='text-muted-foreground font-normal'>(facultatif)</span>
-              </Label>
-              <Input
-                id='contact'
-                value={contact}
-                onChange={(event) => setContact(event.target.value)}
-                autoComplete='tel'
-                maxLength={200}
-              />
-            </div>
-
-            <div className='grid gap-2'>
-              <Label htmlFor='organizer-note'>
+            {/* Optional, rarely changed (both are remembered): out of the way, as asked 2026-11-14. */}
+            <details className='group grid'>
+              <summary className='hover:bg-muted -mx-1 flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-1 font-medium [&::-webkit-details-marker]:hidden'>
+                <ChevronRightIcon className='text-muted-foreground size-4.5 shrink-0 transition-transform group-open:rotate-90' />
                 <span>
-                  Information pour les organisateurs{' '}
-                  <span className='text-muted-foreground font-normal'>(facultatif)</span>
+                  Informations supplémentaires <span className='text-muted-foreground font-normal'>(facultatives)</span>
                 </span>
-              </Label>
-              <Textarea
-                id='organizer-note'
-                value={organizerNote}
-                onChange={(event) => setNote(event.target.value)}
-                maxLength={MAX_ORGANIZER_NOTE_LENGTH}
-                rows={2}
-                aria-describedby='organizer-note-help'
-              />
-              <p id='organizer-note-help' className='text-muted-foreground text-sm'>
-                Par exemple un handicap, un fauteuil ou un besoin d'accompagnement. Elle est gardée pour vos prochaines
-                inscriptions ; seuls les responsables du club et les organisateurs la voient.
-              </p>
-            </div>
+              </summary>
+              <div className='grid gap-5 pt-3'>
+                <div className='grid gap-2'>
+                  <Label htmlFor='contact'>Téléphone ou e-mail</Label>
+                  <Input
+                    id='contact'
+                    value={contact}
+                    onChange={(event) => setContact(event.target.value)}
+                    autoComplete='tel'
+                    maxLength={200}
+                  />
+                </div>
+                <div className='grid gap-2'>
+                  <Label htmlFor='organizer-note'>Information pour les organisateurs</Label>
+                  <Textarea
+                    id='organizer-note'
+                    value={organizerNote}
+                    onChange={(event) => setNote(event.target.value)}
+                    maxLength={MAX_ORGANIZER_NOTE_LENGTH}
+                    rows={2}
+                    aria-describedby='organizer-note-help'
+                  />
+                  <p id='organizer-note-help' className='text-muted-foreground text-sm'>
+                    Par exemple un handicap, un fauteuil ou un besoin d'accompagnement. Elle est gardée pour vos
+                    prochaines inscriptions ; seuls les responsables du club et les organisateurs la voient.
+                  </p>
+                </div>
+              </div>
+            </details>
 
             {message && (
               <p role='alert' className='rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900'>
