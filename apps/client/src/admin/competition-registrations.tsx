@@ -20,13 +20,16 @@ import {
   type MandatePrice,
   type PaymentStatus,
   type RegistrationStatus,
+  type ChangeDepartureRequest,
   type UpdateRegistrationRequest,
 } from '@inscript-carte/shared';
 import { cn } from 'cn';
 import {
+  ArrowLeftRightIcon,
   CarIcon,
   ChevronDownIcon,
   DownloadIcon,
+  EllipsisVerticalIcon,
   ExternalLinkIcon,
   FileTextIcon,
   MessageSquareTextIcon,
@@ -47,6 +50,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -55,13 +59,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, type ApiResult } from '@/lib/api';
 import { formatDateRange, formatDateTime, formatDay } from '@/lib/dates';
 import { formatEuros } from '@/lib/euros';
 import { matchesSearch } from '@/lib/search';
+import { departureOptions, type DepartureOption } from '@/registrations/departures';
 import { ERROR_MESSAGES } from '@/registrations/messages';
 import { PaymentDot, StatusBadge, StatusDot } from '@/registrations/status-badge';
 
@@ -108,6 +120,7 @@ export function CompetitionRegistrations({ competitionId, onSessionExpired, onCh
   const [toCredit, setToCredit] = useState<{ registration: AdminRegistrationDto; status?: RegistrationStatus } | null>(
     null,
   );
+  const [moveFor, setMoveFor] = useState<AdminRegistrationDto | null>(null);
   const [query, setQuery] = useState('');
 
   const showResult = useCallback(
@@ -140,6 +153,15 @@ export function CompetitionRegistrations({ competitionId, onSessionExpired, onCh
 
   const updateRow = (registration: AdminRegistrationDto, body: UpdateRegistrationRequest) =>
     api(apiPath(API_ROUTES.adminRegistration, { registrationId: registration.id }), { method: 'PATCH', body }).then(
+      afterChange,
+    );
+  const moveRow = (registration: AdminRegistrationDto, departure: number) =>
+    api(apiPath(API_ROUTES.adminRegistrationDeparture, { registrationId: registration.id }), {
+      method: 'PUT',
+      body: { departure } satisfies ChangeDepartureRequest,
+    }).then(afterChange);
+  const setOrganizerPaid = (paymentReference: string, paid: boolean) =>
+    api(apiPath(API_ROUTES.adminOrganizerPayment, { paymentReference }), { method: paid ? 'PUT' : 'DELETE' }).then(
       afterChange,
     );
 
@@ -352,6 +374,8 @@ export function CompetitionRegistrations({ competitionId, onSessionExpired, onCh
                     : void updateRow(registration, { paymentStatus })
                 }
                 onRowNote={setNoteFor}
+                onRowMove={setMoveFor}
+                onOrganizerPaid={(paid) => void setOrganizerPaid(group.paymentReference, paid)}
               />
             </li>
           ))}
@@ -365,6 +389,21 @@ export function CompetitionRegistrations({ competitionId, onSessionExpired, onCh
           onSave={async (clubNote) => {
             setNoteFor(null);
             await updateRow(noteFor, { clubNote });
+          }}
+        />
+      )}
+
+      {moveFor && (
+        <DepartureDialog
+          registration={moveFor}
+          options={departureOptions(competition)}
+          taken={referenceRows(moveFor)
+            .filter((row) => row.status !== 'cancelled' && row.id !== moveFor.id)
+            .map((row) => row.departure)}
+          onClose={() => setMoveFor(null)}
+          onSave={async (departure) => {
+            setMoveFor(null);
+            await moveRow(moveFor, departure);
           }}
         />
       )}
@@ -450,9 +489,21 @@ type ReferenceCardProps = {
   onRowStatus: (registration: AdminRegistrationDto, status: RegistrationStatus) => void;
   onRowPayment: (registration: AdminRegistrationDto, paymentStatus: PaymentStatus) => void;
   onRowNote: (registration: AdminRegistrationDto) => void;
+  onRowMove: (registration: AdminRegistrationDto) => void;
+  /** « Réglé à l'organisateur » ticked or unticked. */
+  onOrganizerPaid: (paid: boolean) => void;
 };
 
-function ReferenceCard({ group, prices, forceOpen, onRowStatus, onRowPayment, onRowNote }: ReferenceCardProps) {
+function ReferenceCard({
+  group,
+  prices,
+  forceOpen,
+  onRowStatus,
+  onRowPayment,
+  onRowNote,
+  onRowMove,
+  onOrganizerPaid,
+}: ReferenceCardProps) {
   const [first] = group.rows as [AdminRegistrationDto, ...AdminRegistrationDto[]];
   const paidCount = group.activeRows.filter((row) => row.paymentStatus === 'paid').length;
   const dueRows = group.activeRows.filter((row) => row.paymentStatus === 'to_pay');
@@ -464,6 +515,12 @@ function ReferenceCard({ group, prices, forceOpen, onRowStatus, onRowPayment, on
   const paymentMethods = [
     ...new Set(group.rows.flatMap((row) => (row.paymentMethod ? [PAYMENT_METHOD_LABELS[row.paymentMethod]] : []))),
   ];
+  // What the club sends the organizer: the paid départs it still counts on. Ticked when all of them were sent; one
+  // paid since is left to send.
+  const toSend = group.activeRows.filter((row) => row.paymentStatus === 'paid' && row.status !== 'full');
+  const notSent = toSend.filter((row) => row.organizerPaidOn === null).length;
+  const organizerPaid = toSend.length > 0 && notSent === 0;
+  const showOrganizer = toSend.length > 0 || group.activeRows.some((row) => row.organizerPaidOn !== null);
   // Nothing left to do for this archer: every départ is paid (or has nothing to pay) and answered by the organizer
   // (Validée or Plus de place), cancelled ones aside. Their card starts closed. It does not close by itself after a
   // change, so the admin keeps seeing what they just did.
@@ -533,6 +590,23 @@ function ReferenceCard({ group, prices, forceOpen, onRowStatus, onRowPayment, on
             </span>
           </span>
         </button>
+        {showOrganizer && (
+          <div className='grid justify-items-start'>
+            <Label htmlFor={`organizer-${group.paymentReference}`} className='min-h-10 cursor-pointer font-normal'>
+              <Checkbox
+                id={`organizer-${group.paymentReference}`}
+                checked={organizerPaid}
+                onCheckedChange={() => onOrganizerPaid(!organizerPaid)}
+              />
+              Réglé à l’organisateur
+            </Label>
+            {notSent > 0 && toSend.length > notSent && (
+              <span className='text-sm text-amber-900'>
+                {notSent > 1 ? `${notSent} départs payés restent` : '1 départ payé reste'} à régler.
+              </span>
+            )}
+          </div>
+        )}
       </header>
 
       {expanded && (
@@ -544,6 +618,7 @@ function ReferenceCard({ group, prices, forceOpen, onRowStatus, onRowPayment, on
                 onStatus={(status) => onRowStatus(registration, status)}
                 onPayment={(paymentStatus) => onRowPayment(registration, paymentStatus)}
                 onNote={() => onRowNote(registration)}
+                onMove={() => onRowMove(registration)}
               />
             </li>
           ))}
@@ -558,13 +633,14 @@ type DepartureRowProps = {
   onStatus: (status: RegistrationStatus) => void;
   onPayment: (paymentStatus: PaymentStatus) => void;
   onNote: () => void;
+  onMove: () => void;
 };
 
 /**
- * One line per départ, in columns that line up from one row to the next: what, status, payment, note. The note and
- * the last admin who changed it go below, only when there is one.
+ * One line per départ, in columns that line up from one row to the next: what, status, payment, actions (note,
+ * another départ). The note, the credit, the organizer's payment and the last admin go below, only when there are.
  */
-function DepartureRow({ registration, onStatus, onPayment, onNote }: DepartureRowProps) {
+function DepartureRow({ registration, onStatus, onPayment, onNote, onMove }: DepartureRowProps) {
   const cancelled = registration.status === 'cancelled';
   const details = [
     BOW_TYPE_LABELS[registration.bowType],
@@ -618,12 +694,31 @@ function DepartureRow({ registration, onStatus, onPayment, onNote }: DepartureRo
           </SelectContent>
         </Select>
 
-        <Button variant='ghost' size='icon' onClick={onNote} aria-label={noteLabel} title={noteLabel}>
-          <PencilIcon />
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant='ghost' size='icon' aria-label={`Actions sur le départ ${registration.departure}`}>
+              <EllipsisVerticalIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end'>
+            <DropdownMenuItem onSelect={onNote}>
+              <PencilIcon />
+              {noteLabel}
+            </DropdownMenuItem>
+            {!cancelled && (
+              <DropdownMenuItem onSelect={onMove}>
+                <ArrowLeftRightIcon />
+                Changer de départ
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-      {(registration.clubNote || registration.updatedByName || registration.credit !== null) && (
+      {(registration.clubNote ||
+        registration.updatedByName ||
+        registration.credit !== null ||
+        registration.organizerPaidOn !== null) && (
         <div className='text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-sm'>
           {registration.credit !== null && (
             <p className='text-foreground'>
@@ -638,6 +733,9 @@ function DepartureRow({ registration, onStatus, onPayment, onNote }: DepartureRo
           )}
           {/* Secondary: smaller than the rest (the user's choice, 2026-11-06). */}
           {registration.updatedByName && <p className='text-xs'>Modifié par {registration.updatedByName}</p>}
+          {registration.organizerPaidOn !== null && (
+            <p className='text-xs'>Réglé à l’organisateur le {formatDay(registration.organizerPaidOn)}</p>
+          )}
         </div>
       )}
     </div>
@@ -747,6 +845,79 @@ function CreditDialog({ registration, suggested, onClose, onSave }: CreditDialog
             </Button>
             <Button type='submit' disabled={!valid}>
               Garder en avoir
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type DepartureDialogProps = {
+  registration: AdminRegistrationDto;
+  options: DepartureOption[];
+  /** The archer's other active départs: not offered. */
+  taken: number[];
+  onClose: () => void;
+  onSave: (departure: number) => Promise<void>;
+};
+
+/**
+ * Puts the archer on another départ (asked by Loïc, 2026-11-14), for example when theirs was full and they accepted
+ * another. Status, payment and note stay as they are.
+ */
+function DepartureDialog({ registration, options, taken, onClose, onSave }: DepartureDialogProps) {
+  const [departure, setDeparture] = useState(String(registration.departure));
+  const changed = Number(departure) !== registration.departure;
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <form
+          className='grid gap-4'
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (changed) void onSave(Number(departure));
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Changer de départ</DialogTitle>
+            <DialogDescription>
+              {registration.fullName} est inscrit{registration.sex === 'female' ? 'e' : ''} sur le «{'\u00a0'}
+              {departureTitle(registration.departure, registration.departureLabel)}
+              {'\u00a0'}». Le statut et le paiement ne changent pas.
+            </DialogDescription>
+          </DialogHeader>
+          <RadioGroup value={departure} onValueChange={setDeparture} className='grid gap-1'>
+            {options.map(({ number, name, details }) => {
+              const isTaken = taken.includes(number);
+              return (
+                <Label
+                  key={number}
+                  htmlFor={`move-${number}`}
+                  className={cn(
+                    'hover:bg-muted min-h-10 items-start rounded-md px-1 py-1.5 font-normal [&>button]:mt-0.5',
+                    isTaken ? 'text-muted-foreground cursor-not-allowed' : 'cursor-pointer',
+                  )}
+                >
+                  <RadioGroupItem id={`move-${number}`} value={String(number)} disabled={isTaken} />
+                  <span>
+                    <span className='font-medium'>
+                      {departureTitle(number, name === `Départ ${number}` ? null : name)}
+                    </span>
+                    {details && <span className='text-muted-foreground'> · {details}</span>}
+                    {isTaken && <span> · déjà inscrit{registration.sex === 'female' ? 'e' : ''}</span>}
+                  </span>
+                </Label>
+              );
+            })}
+          </RadioGroup>
+          <DialogFooter>
+            <Button type='button' variant='outline' onClick={onClose}>
+              Annuler
+            </Button>
+            <Button type='submit' disabled={!changed}>
+              Changer de départ
             </Button>
           </DialogFooter>
         </form>

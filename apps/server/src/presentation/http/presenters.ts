@@ -178,6 +178,7 @@ export function toAdminRegistrationDto(
     updatedByName,
     clubPaysRegistrations,
     credit: registration.creditCents === null ? null : registration.creditCents / 100,
+    organizerPaidOn: registration.organizerPaidOn,
   };
 }
 

@@ -15,7 +15,7 @@ import type { ArcherRepository } from '../domain/archer-repository.ts';
 import type { Archer, Responsible } from '../domain/archer.ts';
 import { toFrenchDate, type CalendarDate } from '../domain/calendar-date.ts';
 import type { CompetitionRepository } from '../domain/competition-repository.ts';
-import { isFinished, type Competition } from '../domain/competition.ts';
+import { departureCount, isFinished, type Competition } from '../domain/competition.ts';
 import type {
   RegistrationChange,
   RegistrationCount,
@@ -85,6 +85,10 @@ export type UpdateResult =
         | 'credit_already_used'
         | 'credit_amount_required';
     };
+
+export type ChangeDepartureResult =
+  | { ok: true }
+  | { ok: false; reason: 'not_found' | 'invalid_request' | 'departure_taken' };
 
 type RegistrationUpdate = {
   status?: RegistrationStatus;
@@ -261,6 +265,51 @@ export class AdminRegistrations {
     if (!settled) return { ok: false, reason: 'credit_already_used' };
     await this.#registrations.save([settled], admin.licenceNumber);
     return { ok: true };
+  }
+
+  /**
+   * Moves a départ to another one of the same competition (asked by Loïc, 2026-11-14: archers who accepted another
+   * départ when theirs was full). Everything else stays: status, payment, reference, note. Not a cancelled one.
+   */
+  async changeDeparture(admin: Archer, registrationId: number, departure: unknown): Promise<ChangeDepartureResult> {
+    const registration = await this.#registrations.findById(registrationId);
+    if (!registration) return { ok: false, reason: 'not_found' };
+    const competition = await this.#competitions.findById(registration.competitionId);
+    if (!competition) return { ok: false, reason: 'not_found' };
+    if (
+      typeof departure !== 'number' ||
+      !Number.isInteger(departure) ||
+      departure < 1 ||
+      departure > departureCount(competition) ||
+      registration.status === 'cancelled'
+    ) {
+      return { ok: false, reason: 'invalid_request' };
+    }
+    if (departure === registration.departure) return { ok: true };
+    return this.#registrations.moveDeparture(registrationId, departure, admin.licenceNumber);
+  }
+
+  /**
+   * « Réglé à l'organisateur » on an archer's card (asked by Loïc, 2026-11-14): ticked, every paid départ of the
+   * reference the club still counts on is marked paid to the organizer today (those already marked keep their day);
+   * unticked, every mark goes. A départ paid later is not marked, so the card shows it is left to send.
+   */
+  async setOrganizerPayment(admin: Archer, paymentReference: string, paid: boolean): Promise<boolean> {
+    const registrations = await this.#registrations.forPaymentReference(paymentReference);
+    if (registrations.length === 0) return false;
+    const ids = registrations
+      .filter((registration) =>
+        paid
+          ? registration.organizerPaidOn === null &&
+            registration.paymentStatus === 'paid' &&
+            SENT_STATUSES.includes(registration.status)
+          : registration.organizerPaidOn !== null,
+      )
+      .map(({ id }) => id);
+    if (ids.length > 0) {
+      await this.#registrations.markOrganizerPaid(ids, paid ? this.#clock.today() : null, admin.licenceNumber);
+    }
+    return true;
   }
 }
 

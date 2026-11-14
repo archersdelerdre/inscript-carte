@@ -41,6 +41,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   credit_already_used: 'L’archer a déjà utilisé cet avoir pour une autre inscription : il ne peut plus être retiré.',
   credit_amount_required:
     'Le mandat ne donne pas de tarif pour ce départ : indiquez la somme que l’archer a payée pour la garder en avoir.',
+  departure_taken: 'Cet archer est déjà inscrit sur ce départ. Choisissez-en un autre.',
 };
 
 /** "À régler au club avant le 9 oct., par chèque, …" */

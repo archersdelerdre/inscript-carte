@@ -909,6 +909,7 @@ describe('admin registrations', () => {
       updatedByName: null,
       clubPaysRegistrations: false,
       credit: null,
+      organizerPaidOn: null,
     });
   });
 
@@ -1152,6 +1153,47 @@ describe('admin registrations', () => {
     expect((await owed())[1]).toEqual(['MARTIN LOU', 4, [4]]);
     await pay(second!.id);
     expect((await owed()).map(([name]) => name)).toEqual(['DUPONT JEANNE']);
+  });
+
+  test('an admin moves a départ to another one; status and payment stay, never onto one the archer has', async () => {
+    await registerBoth();
+    const [first] = await adminRegistrations(cookie);
+    await call(`/api/admin/registrations/${first!.id}`, { method: 'PATCH', cookie, body: { paymentStatus: 'paid' } });
+    const move = (departure: unknown, id = first!.id) =>
+      call(`/api/admin/registrations/${id}/departure`, { method: 'PUT', cookie, body: { departure } });
+
+    // The youth already has départ 2; no mandate read, so départs 1 to 4 exist.
+    expect(((await (await move(2)).json()) as ApiError).error).toBe('departure_taken');
+    expect((await move(5)).status).toBe(400);
+    expect((await move(3)).status).toBe(204);
+    const moved = (await adminRegistrations(cookie)).find(({ id }) => id === first!.id);
+    expect(moved).toMatchObject({ departure: 3, status: 'received', paymentStatus: 'paid' });
+
+    // Paid and no mandate price: cancelling it asks how much is kept as credit.
+    const cancel = { status: 'cancelled', credit: 9 };
+    await call(`/api/admin/registrations/${first!.id}`, { method: 'PATCH', cookie, body: cancel });
+    expect((await move(4)).status).toBe(400);
+  });
+
+  test('« Réglé à l’organisateur » marks the archer’s paid départs; one paid later is left to send', async () => {
+    await registerBoth();
+    const [first, second] = await adminRegistrations(cookie);
+    const pay = (id: number) =>
+      call(`/api/admin/registrations/${id}`, { method: 'PATCH', cookie, body: { paymentStatus: 'paid' } });
+    const organizer = (method: 'PUT' | 'DELETE', reference = 'R-0001') =>
+      call(`/api/admin/payment-references/${reference}/organizer-payment`, { method, cookie });
+    const marked = async () => (await adminRegistrations(cookie)).map(({ organizerPaidOn }) => organizerPaidOn);
+
+    await pay(first!.id);
+    expect((await organizer('PUT')).status).toBe(204);
+    expect(await marked()).toEqual([clock.day, null, null]);
+    await pay(second!.id);
+    expect(await marked()).toEqual([clock.day, null, null]);
+    await organizer('PUT');
+    expect(await marked()).toEqual([clock.day, clock.day, null]);
+    await organizer('DELETE');
+    expect(await marked()).toEqual([null, null, null]);
+    expect((await organizer('PUT', 'R-9999')).status).toBe(404);
   });
 
   test('the archer can no longer withdraw a départ the club has sent', async () => {

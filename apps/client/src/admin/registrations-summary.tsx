@@ -100,12 +100,19 @@ function amountFor(prices: AdminCompetitionDto['prices'], departures: readonly A
 }
 
 /**
- * What the club owes the organizer for the paid départs, and smaller, what it will owe once every départ in progress
- * is paid (asked by Loïc, 2026-10-25).
+ * What the club still has to send the organizer for the paid départs (those not yet « Réglé à l'organisateur »), what
+ * it already sent (asked by Loïc, 2026-11-14), and smaller, what it will owe once every départ in progress is paid
+ * (asked 2026-10-25). With degressive prices, what is left is the paid total less what was sent, archer by archer.
  */
 function AmountToSend({ competition, going }: { competition: AdminCompetitionDto; going: AdminRegistrationDto[] }) {
   const paid = going.filter((registration) => registration.paymentStatus === 'paid');
   const now = amountFor(competition.prices, paid);
+  const sent = amountFor(
+    competition.prices,
+    paid.filter((registration) => registration.organizerPaidOn !== null),
+  );
+  const unsent = paid.filter((registration) => registration.organizerPaidOn === null);
+  const unsentArchers = new Set(unsent.map((registration) => registration.licenceNumber)).size;
   const forecast = amountFor(competition.prices, going);
 
   return (
@@ -113,14 +120,23 @@ function AmountToSend({ competition, going }: { competition: AdminCompetitionDto
       <div className='grid text-sm'>
         <span className='font-medium'>À envoyer au club organisateur</span>
         <span className='text-muted-foreground'>
-          {paid.length === 0
-            ? 'Aucun départ payé pour le moment.'
-            : `Pour ${paid.length > 1 ? `les ${paid.length} départs déjà payés` : 'le seul départ déjà payé'} (${now.archerCount} ${now.archerCount > 1 ? 'archers' : 'archer'}).`}
+          {paid.length === 0 && 'Aucun départ payé pour le moment.'}
+          {paid.length > 0 && unsent.length === 0 && 'Tous les départs payés ont été réglés à l’organisateur.'}
+          {unsent.length > 0 &&
+            `Pour ${unsent.length > 1 ? `les ${unsent.length} départs payés` : 'le départ payé'} pas encore ${unsent.length > 1 ? 'réglés' : 'réglé'} (${unsentArchers} ${unsentArchers > 1 ? 'archers' : 'archer'}).`}
         </span>
+        {competition.prices && sent.total > 0 && (
+          <span className='text-muted-foreground'>
+            Déjà réglé à l’organisateur :{' '}
+            <strong className='text-foreground font-semibold whitespace-nowrap'>{formatEuros(sent.total)}</strong>
+          </span>
+        )}
         {competition.prices && going.length > paid.length && (
           <span className='text-muted-foreground'>
             Quand tous les inscrits auront payé :{' '}
-            <strong className='text-foreground font-semibold whitespace-nowrap'>{formatEuros(forecast.total)}</strong>
+            <strong className='text-foreground font-semibold whitespace-nowrap'>
+              {formatEuros(Math.round((forecast.total - sent.total) * 100) / 100)}
+            </strong>
           </span>
         )}
         {!competition.prices && <span className='text-muted-foreground'>Le mandat ne donne pas de tarif lisible.</span>}
@@ -133,7 +149,7 @@ function AmountToSend({ competition, going }: { competition: AdminCompetitionDto
         )}
       </div>
       <p className='rounded-lg bg-emerald-50 px-3 py-1.5 text-2xl font-semibold whitespace-nowrap text-emerald-900 tabular-nums'>
-        {competition.prices ? formatEuros(now.total) : '? €'}
+        {competition.prices ? formatEuros(Math.round((now.total - sent.total) * 100) / 100) : '? €'}
       </p>
     </div>
   );

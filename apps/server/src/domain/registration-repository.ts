@@ -80,4 +80,15 @@ export interface RegistrationRepository {
   ): Promise<void>;
   /** In one transaction. */
   save(changes: readonly RegistrationChange[], updatedBy: string): Promise<void>;
+  /** `departure_taken` when the archer already has an active row on that départ. */
+  moveDeparture(
+    id: number,
+    departure: number,
+    updatedBy: string,
+  ): Promise<{ ok: true } | { ok: false; reason: 'departure_taken' }>;
+  /**
+   * Marks these rows paid to the organizer on `paidOn`, by this admin; `paidOn` `null` clears the mark. Leaves
+   * `updated_by` alone: « Modifié par » is about the archer's status and payment.
+   */
+  markOrganizerPaid(ids: readonly number[], paidOn: CalendarDate | null, by: string): Promise<void>;
 }

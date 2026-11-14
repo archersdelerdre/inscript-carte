@@ -196,6 +196,28 @@ export function createAdminRoutes({
       }),
     },
 
+    [API_ROUTES.adminRegistrationDeparture]: {
+      PUT: asAdmin(async (request: BunRequest<typeof API_ROUTES.adminRegistrationDeparture>, admin) => {
+        const id = Number(request.params.registrationId);
+        if (!Number.isInteger(id)) return error('not_found', 404);
+        const body = await readJson(request);
+        const result = await adminRegistrations.changeDeparture(admin, id, body?.departure);
+        if (result.ok) return new Response(null, { status: 204 });
+        return error(result.reason, result.reason === 'invalid_request' ? 400 : STATUS_BY_REASON[result.reason]);
+      }),
+    },
+
+    [API_ROUTES.adminOrganizerPayment]: {
+      PUT: asAdmin(async (request: BunRequest<typeof API_ROUTES.adminOrganizerPayment>, admin) => {
+        const found = await adminRegistrations.setOrganizerPayment(admin, request.params.paymentReference, true);
+        return found ? new Response(null, { status: 204 }) : error('not_found', 404);
+      }),
+      DELETE: asAdmin(async (request: BunRequest<typeof API_ROUTES.adminOrganizerPayment>, admin) => {
+        const found = await adminRegistrations.setOrganizerPayment(admin, request.params.paymentReference, false);
+        return found ? new Response(null, { status: 204 }) : error('not_found', 404);
+      }),
+    },
+
     [API_ROUTES.adminAmountsDue]: {
       GET: asAdmin(async () =>
         Response.json({

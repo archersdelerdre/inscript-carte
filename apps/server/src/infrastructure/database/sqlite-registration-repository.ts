@@ -41,6 +41,7 @@ type RegistrationRow = {
   created_at: string;
   updated_by: string | null;
   credit_cents: number | null;
+  organizer_paid_on: CalendarDate | null;
 };
 
 const ACTIVE = (query: Knex.QueryBuilder) => query.whereNot('registrations.status', 'cancelled');
@@ -286,6 +287,31 @@ export class SqliteRegistrationRepository implements RegistrationRepository {
       }
     });
   }
+
+  async moveDeparture(
+    id: number,
+    departure: number,
+    updatedBy: string,
+  ): Promise<{ ok: true } | { ok: false; reason: 'departure_taken' }> {
+    try {
+      await this.#database('registrations')
+        .where({ id })
+        .update({ departure, updated_by: updatedBy, updated_at: this.#database.fn.now() });
+      return { ok: true };
+    } catch (error) {
+      // The partial unique index: one active row per archer and départ.
+      if (error instanceof Error && 'code' in error && error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+        return { ok: false, reason: 'departure_taken' };
+      }
+      throw error;
+    }
+  }
+
+  async markOrganizerPaid(ids: readonly number[], paidOn: CalendarDate | null, by: string): Promise<void> {
+    await this.#database('registrations')
+      .whereIn('id', ids)
+      .update({ organizer_paid_on: paidOn, organizer_paid_by: paidOn === null ? null : by });
+  }
 }
 
 async function moveCredit(
@@ -327,5 +353,6 @@ function toRegistration(row: RegistrationRow): Registration {
     createdAt: `${row.created_at.replace(' ', 'T')}Z`,
     updatedBy: row.updated_by,
     creditCents: row.credit_cents,
+    organizerPaidOn: row.organizer_paid_on,
   };
 }

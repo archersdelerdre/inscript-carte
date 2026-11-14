@@ -250,19 +250,29 @@ Both lists live in `shared/src/registration.ts` with their rules, so the client 
   a menu above the list (`LIST_FILTERS`, asked by Loïc 2026-10-11): by default « Avec des départs en cours » hides
   those whose départs are all cancelled; also « quelque chose à
   faire », one per status or payment state, and « Tous ». Then one card per payment reference, one line per départ
-  (status menu, payment menu, note).
+  (status menu, payment menu, « ⋯ » menu: note, « Changer de départ »).
   Decided: a card starts closed only when nothing is left to do (every active départ full, or validated and paid or
   with nothing to pay); it never closes by itself. Search (name, licence, reference; accents ignored)
   and filters (status, payment).
+- **Changer de départ** (asked by Loïc, 2026-11-14: archers moved when their départ was full): the admin puts the row
+  on another départ of the competition (`changeDeparture`, `PUT …/registrations/:id/departure`); decided: nothing else
+  changes (status, payment, reference, note; no line added to the note). Never a cancelled row, never onto a départ
+  the archer already has (`departure_taken`).
+- **« Réglé à l'organisateur »** (asked by Loïc, 2026-11-14; the user chose per archer): a checkbox on the archer's
+  card. Ticked, every paid départ there the club still counts on gets `registrations.organizer_paid_on` (migration
+  `0021`, with `organizer_paid_by`); unticked, every mark goes. Stored per départ, so one paid later leaves the box
+  unticked with « 1 départ payé reste à régler ». Each marked départ shows « Réglé à l'organisateur le … » (12 px).
+  Never shown to the archer.
 - **Excel file for the organizer** (`organizer-spreadsheet.ts`, layout of FFTA mandate grids): follows the panel's
   filters (the club usually sends only paid départs); never "Plus de place" or "Annulée". One line per archer and
   bow; Montant from the mandate prices (`registrationPrice`, `shared/src/pricing.ts`); empty when no price fits.
 - **« À envoyer au club organisateur »** (`AmountToSend` in `registrations-summary.tsx`, asked 2026-10-25), a tile: the
   sum of each archer's price for their paid départs (not "Plus de place" or "Annulée"), computed in the browser with
-  the same `registrationPrice` as the Excel file. Ignores the panel filters. Archers without a fitting price are
+  the same `registrationPrice` as the Excel file, **less what was already « Réglé à l'organisateur »** (shown below as
+  « Déjà réglé à l'organisateur : … », 2026-11-14). Ignores the panel filters. Archers without a fitting price are
   counted apart with a warning, never guessed. Below it, smaller, the forecast (asked by Loïc, 2026-10-25): « Quand
   tous les inscrits auront payé : … » (reworded 2026-11-06, the user found the first one unclear), the same sum over
-  every départ in progress, whatever its payment state.
+  every départ in progress, whatever its payment state, less what was already sent.
 - **Prices by category** (asked 2026-10-11, migration `0012` converted the old `audience`): each `MandatePrice` names
   the FFTA categories it applies to (`categories`, U11 to S3). The LLM copies every price line as written ("Jeunes" =
   U11 to U21, "Adultes" = S1 to S3, "Tous" = all eight), even when a category is in two lines. The code picks, per

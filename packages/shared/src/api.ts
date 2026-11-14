@@ -26,6 +26,10 @@ export const API_ROUTES = {
   /** GET: the FFTA values, the admin's edits and the FFTA details. PUT: replaces every edit. */
   adminCompetitionOverrides: '/api/admin/competitions/:competitionId/overrides',
   adminRegistration: '/api/admin/registrations/:registrationId',
+  /** PUT `ChangeDepartureRequest`: moves the départ to another one of the competition. */
+  adminRegistrationDeparture: '/api/admin/registrations/:registrationId/departure',
+  /** PUT: the club paid the organizer for the archer's paid départs; DELETE: not paid after all. */
+  adminOrganizerPayment: '/api/admin/payment-references/:paymentReference/organizer-payment',
   /** GET: what each archer still owes the club, every competition together. */
   adminAmountsDue: '/api/admin/amounts-due',
   adminMemberImport: '/api/admin/members/import',
@@ -90,7 +94,9 @@ export type ApiError = {
     /** A départ kept as credit cannot change any more: the archer already spent that credit. */
     | 'credit_already_used'
     /** A paid départ that ends is kept as credit: no mandate price fits, so the admin must give the amount. */
-    | 'credit_amount_required';
+    | 'credit_amount_required'
+    /** Changing a départ: the archer is already on that one. */
+    | 'departure_taken';
 };
 
 /** Admin passwords have at least this many characters. */
@@ -464,6 +470,8 @@ export type AdminRegistrationDto = {
   clubPaysRegistrations: boolean;
   /** Kept as credit (`paymentStatus` `credited`): the amount, in euros. */
   credit: number | null;
+  /** The day the club paid the organizer for this départ (`YYYY-MM-DD`); `null` when not yet. */
+  organizerPaidOn: string | null;
 };
 
 export type AdminCompetitionRegistrationsResponse = {
@@ -483,6 +491,8 @@ export type UpdateRegistrationRequest = {
   credit?: number;
   clubNote?: string | null;
 };
+
+export type ChangeDepartureRequest = { departure: number };
 
 /** One club member in the admin list. Never the birth date: the category is computed by the server. */
 export type AdminMemberDto = {

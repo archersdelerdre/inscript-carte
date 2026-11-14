@@ -35,6 +35,8 @@ export type Registration = {
   readonly updatedBy: string | null;
   /** Kept as credit (`credited`): the amount, in cents. */
   readonly creditCents: number | null;
+  /** The day the club paid the organizer for this départ (asked by Loïc, 2026-11-14); `null` when not yet. */
+  readonly organizerPaidOn: CalendarDate | null;
 };
 
 /** What an archer asks for; the server adds the category, status and payment reference. */
