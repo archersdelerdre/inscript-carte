@@ -2,82 +2,80 @@ import { describe, expect, test } from 'bun:test';
 
 import { parseMemberRows } from './ffta-member-export.ts';
 
-// Made-up members, laid out like the FFTA extranet export.
+// Made-up members, laid out like the FFTA extranet export ("Nom structure" comes before "Nom" on purpose).
 const HEADER = [
-  'N°',
-  'Nom, Prénom↑',
-  'Sexe',
-  'Date de naissance',
-  'Etat',
-  'Licence',
-  'Activité',
-  'Catégorie',
-  'Prise le',
-  'CP, Ville',
+  'Nom structure',
+  'Code adhérent',
+  'Civilité',
+  'Nom',
+  'Prénom',
+  'DDN',
+  'Adresse',
+  'Nom du responsable légal',
 ];
-const date = (iso: string) => new Date(`${iso}T00:00:00Z`);
-const row = (licence: string, name: string, sex: string, birth: string, status = 'Active') => [
+const row = (licence: string, civility: string, lastName: string, firstName: string, birth: unknown) => [
+  'ARCHERS DE NULLE PART',
   licence,
-  name,
-  sex,
-  date(birth),
-  status,
-  null,
-  null,
-  null,
-  date('2026-09-06'),
-  '44000, NANTES',
+  civility,
+  lastName,
+  firstName,
+  birth,
+  '1 rue Imaginaire',
+  'TUTEUR FICTIF',
 ];
+const member = (licence = '0123456A') => row(licence, 'M', 'DUPONT', 'Jean', '12/05/1980');
 
 describe('parseMemberRows', () => {
-  test('keeps licence, name without civility, sex, birth date and status; drops the address', () => {
+  test('keeps licence, upper-case name, sex and birth date; every member is active; drops the rest', () => {
     const archers = parseMemberRows([
       HEADER,
-      row('0123456A', 'M DUPONT JEAN PIERRE', 'Masculin', '1980-05-12'),
-      row('7654321B', 'Me MARTIN CLAIRE', 'Féminin', '2012-01-31', 'Inactive'),
+      row(' 0123456a ', 'M', 'LE  GALL', 'Raphaêl', '12/05/1980'),
+      row('7654321B', 'Mme', 'MARTIN', 'Claire Anne', '31/01/2012'),
+      row('1234567C', 'Mlle', 'DURAND', 'Lou', new Date('2010-02-28T00:00:00Z')),
     ]);
 
     expect(archers).toEqual([
+      { licenceNumber: '0123456A', fullName: 'LE GALL RAPHAÊL', sex: 'male', birthDate: '1980-05-12', isActive: true },
       {
-        licenceNumber: '0123456A',
-        fullName: 'DUPONT JEAN PIERRE',
-        sex: 'male',
-        birthDate: '1980-05-12',
+        licenceNumber: '7654321B',
+        fullName: 'MARTIN CLAIRE ANNE',
+        sex: 'female',
+        birthDate: '2012-01-31',
         isActive: true,
       },
-      { licenceNumber: '7654321B', fullName: 'MARTIN CLAIRE', sex: 'female', birthDate: '2012-01-31', isActive: false },
+      { licenceNumber: '1234567C', fullName: 'DURAND LOU', sex: 'female', birthDate: '2010-02-28', isActive: true },
     ]);
   });
 
   test('skips empty rows', () => {
-    expect(
-      parseMemberRows([HEADER, row('0123456A', 'M DUPONT JEAN', 'Masculin', '1980-05-12'), HEADER.map(() => null)]),
-    ).toHaveLength(1);
+    expect(parseMemberRows([HEADER, member(), HEADER.map(() => null)])).toHaveLength(1);
   });
 
   test('refuses a file that is not the member export, or has no members', () => {
     expect(() =>
       parseMemberRows([
-        ['Nom', 'Prénom'],
-        ['DUPONT', 'JEAN'],
+        HEADER.filter((title) => title !== 'Code adhérent'),
+        ['ARCHERS DE NULLE PART', 'M', 'DUPONT', 'Jean', '12/05/1980', null, null],
       ]),
-    ).toThrow(/Column "N°" not found/);
+    ).toThrow(expect.objectContaining({ problem: 'missing_column', detail: 'Code adhérent' }));
     expect(() => parseMemberRows([HEADER])).toThrow(/no members/);
   });
 
   test('refuses bad rows with their line number instead of importing a half-wrong list', () => {
-    expect(() => parseMemberRows([HEADER, row('123456A', 'M DUPONT JEAN', 'Masculin', '1980-05-12')])).toThrow(
-      /Line 2: invalid licence number/,
+    expect(() => parseMemberRows([HEADER, member('123456A')])).toThrow(/Line 2: invalid licence number/);
+    expect(() => parseMemberRows([HEADER, member(), member()])).toThrow(
+      /Line 3: licence number 0123456A appears twice/,
     );
-    expect(() =>
-      parseMemberRows([
-        HEADER,
-        row('0123456A', 'M DUPONT JEAN', 'Masculin', '1980-05-12'),
-        row('0123456A', 'M DUPONT PAUL', 'Masculin', '1982-05-12'),
-      ]),
-    ).toThrow(/Line 3: licence number 0123456A appears twice/);
-    expect(() => parseMemberRows([HEADER, row('0123456A', 'M DUPONT JEAN', 'Autre', '1980-05-12')])).toThrow(
-      /Line 2: unknown sex/,
+    expect(() => parseMemberRows([HEADER, row('0123456A', 'M', '', ' ', '12/05/1980')])).toThrow(
+      expect.objectContaining({ problem: 'missing_name', line: 2 }),
     );
+    expect(() => parseMemberRows([HEADER, row('0123456A', 'Dr', 'DUPONT', 'Jean', '12/05/1980')])).toThrow(
+      expect.objectContaining({ problem: 'unknown_sex', line: 2, detail: 'Dr' }),
+    );
+    for (const birth of ['31/02/2000', '2000-05-12', '1/5/2000', null]) {
+      expect(() => parseMemberRows([HEADER, row('0123456A', 'M', 'DUPONT', 'Jean', birth)])).toThrow(
+        expect.objectContaining({ problem: 'invalid_birth_date', line: 2 }),
+      );
+    }
   });
 });

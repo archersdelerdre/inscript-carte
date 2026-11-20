@@ -4,9 +4,8 @@ import { readSheet } from 'read-excel-file/node';
 import type { ExportedMember } from '../../domain/archer.ts';
 
 const LICENCE_NUMBER = /^\d{7}[A-Z]$/;
-/** "M DUPONT JEAN" / "Me DUPONT JEANNE": the export puts the civility before the name. */
-const CIVILITY = /^(M|Me|Mme|Mlle)\s+/;
-const SEX_BY_LABEL: Record<string, Sex> = { Masculin: 'male', Féminin: 'female' };
+const SEX_BY_CIVILITY: Record<string, Sex> = { M: 'male', Mme: 'female', Mlle: 'female' };
+const TEXT_DATE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 
 /** The export is refused as a whole. `detail` is a column title or a wrong value, never a name or a birth date. */
 export class MemberExportError extends Error {
@@ -34,7 +33,8 @@ export async function readMemberExport(input: string | Buffer): Promise<Exported
 }
 
 /**
- * Only the fields the app needs are kept: the export also has postal addresses, which are left out on purpose.
+ * Only the fields the app needs are kept: the export also has addresses, phones, e-mails and legal guardians, which
+ * are left out on purpose. It has no state column: every member in the file is active.
  * Fails on the first unexpected value, with its line number, rather than importing a half-wrong member list.
  * Rows are `unknown`: every value is checked here (the library types date cells as `typeof Date`, not `Date`).
  */
@@ -42,20 +42,20 @@ export function parseMemberRows(rows: readonly (readonly unknown[])[]): Exported
   const [header, ...lines] = rows;
   if (!header) throw new MemberExportError('empty', 'The member export is empty.');
 
-  // Matched by the start of the title: the exported sheet may add a sort arrow ("Nom, Prénom↑").
+  // Exact titles: "Nom" also starts "Nom structure" and "Nom du responsable légal".
   const column = (title: string) => {
-    const index = header.findIndex((cell) => typeof cell === 'string' && cell.trim().startsWith(title));
+    const index = header.findIndex((cell) => typeof cell === 'string' && cell.trim() === title);
     if (index === -1) {
       throw new MemberExportError('missing_column', `Column "${title}" not found in the member export.`, null, title);
     }
     return index;
   };
   const columns = {
-    licence: column('N°'),
-    name: column('Nom, Prénom'),
-    sex: column('Sexe'),
-    birthDate: column('Date de naissance'),
-    status: column('Etat'),
+    licence: column('Code adhérent'),
+    civility: column('Civilité'),
+    lastName: column('Nom'),
+    firstName: column('Prénom'),
+    birthDate: column('DDN'),
   };
 
   const archers: ExportedMember[] = [];
@@ -81,30 +81,34 @@ export function parseMemberRows(rows: readonly (readonly unknown[])[]): Exported
     }
     seen.add(licenceNumber);
 
-    const fullName = String(cell(columns.name) ?? '')
+    // Upper case, like the former export: a re-import does not see every member as renamed.
+    const fullName = `${String(cell(columns.lastName) ?? '')} ${String(cell(columns.firstName) ?? '')}`
       .trim()
-      .replace(CIVILITY, '');
+      .replace(/\s+/g, ' ')
+      .toLocaleUpperCase('fr');
     if (!fullName) throw new MemberExportError('missing_name', 'missing name.', line);
 
-    const sexLabel = String(cell(columns.sex) ?? '').trim();
-    const sex = SEX_BY_LABEL[sexLabel];
-    if (!sex) throw new MemberExportError('unknown_sex', `unknown sex "${sexLabel}".`, line, sexLabel);
+    const civility = String(cell(columns.civility) ?? '').trim();
+    const sex = SEX_BY_CIVILITY[civility];
+    if (!sex) throw new MemberExportError('unknown_sex', `unknown sex "${civility}".`, line, civility);
 
-    const birthDate = cell(columns.birthDate);
-    if (!(birthDate instanceof Date)) {
-      throw new MemberExportError('invalid_birth_date', 'missing or invalid birth date.', line);
-    }
+    const birthDate = isoDate(cell(columns.birthDate));
+    if (!birthDate) throw new MemberExportError('invalid_birth_date', 'missing or invalid birth date.', line);
 
-    archers.push({
-      licenceNumber,
-      fullName,
-      sex,
-      // Excel dates are read at UTC midnight.
-      birthDate: birthDate.toISOString().slice(0, 10),
-      isActive: String(cell(columns.status) ?? '').trim() === 'Active',
-    });
+    archers.push({ licenceNumber, fullName, sex, birthDate, isActive: true });
   });
 
   if (archers.length === 0) throw new MemberExportError('no_members', 'The member export has no members.');
   return archers;
+}
+
+/** The export writes "dd/mm/yyyy" text; a date cell is read at UTC midnight. `null` for a date that does not exist. */
+function isoDate(value: unknown): string | null {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const match = TEXT_DATE.exec(String(value ?? '').trim());
+  if (!match) return null;
+  const [, day, month, year] = match;
+  const iso = `${year}-${month}-${day}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null;
 }

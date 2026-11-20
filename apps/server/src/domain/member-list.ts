@@ -14,8 +14,8 @@ export type MemberListSync = {
 };
 
 /**
- * Adds the new members of an FFTA export and updates the others, their state ("Etat") included. Members missing from
- * the file are not touched (the user decided it).
+ * Adds the new members of an FFTA export and updates the others: every member in the file is active, so one marked as
+ * gone is active again. Members missing from the file are not touched (the user decided it).
  */
 export function planMemberListSync(current: readonly Archer[], exported: readonly ExportedMember[]): MemberListSync {
   const existing = new Map(current.map((archer) => [archer.licenceNumber, archer]));

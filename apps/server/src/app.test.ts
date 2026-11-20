@@ -764,14 +764,11 @@ function upload(cookie: string, file: Blob) {
 
 /** A made-up FFTA member export: the admin and one new member. */
 async function memberExport(licenceOfNewMember = '2222222D'): Promise<Blob> {
-  const buffer = await writeXlsxFile(
-    [
-      ['N°', 'Nom, Prénom↑', 'Sexe', 'Date de naissance', 'Etat'],
-      [ADULT.licenceNumber, 'Me DUPONT JEANNE', 'Féminin', new Date(`${ADULT.birthDate}T00:00:00Z`), 'Active'],
-      [licenceOfNewMember, 'M NOUVEAU PAUL', 'Masculin', new Date('1990-02-02T00:00:00Z'), 'Active'],
-    ],
-    { dateFormat: 'dd/mm/yyyy' },
-  ).toBuffer();
+  const buffer = await writeXlsxFile([
+    ['Code adhérent', 'Civilité', 'Nom', 'Prénom', 'DDN'],
+    [ADULT.licenceNumber, 'Mme', 'DUPONT', 'Jeanne', ADULT.birthDate.split('-').toReversed().join('/')],
+    [licenceOfNewMember, 'M', 'NOUVEAU', 'Paul', '02/02/1990'],
+  ]).toBuffer();
   return new Blob([buffer]);
 }
 

@@ -78,7 +78,7 @@ const PROBLEM_MESSAGES: Record<MemberExportProblem, string> = {
   invalid_licence: "Un numéro de licence n'a pas le bon format (7 chiffres et une lettre)",
   duplicate_licence: 'Un numéro de licence apparaît deux fois',
   missing_name: 'Il manque un nom',
-  unknown_sex: "Un sexe n'est pas reconnu (attendu : Masculin ou Féminin)",
+  unknown_sex: "Une civilité n'est pas reconnue (attendu : M ou Mme)",
   invalid_birth_date: 'Une date de naissance manque ou est illisible',
 };
 

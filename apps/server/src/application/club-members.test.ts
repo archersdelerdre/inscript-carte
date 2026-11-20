@@ -48,7 +48,7 @@ test('adds and updates members; those missing from the export are left as they a
   expect(renamed.full_name).toBe('NEW NAME');
 });
 
-test('follows the state ("Etat") written in the export', async () => {
+test('follows the state given by the export: a member back in the file is active again', async () => {
   await memberList.import([archer('0000001A'), archer('0000002B')], null);
   await memberList.import([archer('0000001A'), archer('0000002B', { isActive: false })], null);
   expect(await activeLicences()).toEqual(['0000001A']);
