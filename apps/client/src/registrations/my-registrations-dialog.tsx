@@ -113,8 +113,8 @@ export function MyRegistrationsDialog({ archer, onClose, onWithdrawn }: Props) {
         {registrations === null && !message && <p className='text-muted-foreground'>Chargement…</p>}
         {registrations?.length === 0 && (
           <p className='text-muted-foreground'>
-            Vous n'avez aucune inscription pour le moment. Choisissez un concours dans la liste, puis cliquez sur «
-            S'inscrire ».
+            Vous n'avez aucune demande en cours auprès du club. Les inscriptions faites directement sur Inscript'Arc
+            n'apparaissent pas ici.
           </p>
         )}
 
@@ -131,7 +131,7 @@ export function MyRegistrationsDialog({ archer, onClose, onWithdrawn }: Props) {
                     · {formatDateRange(first.startDate, first.endDate)}
                   </span>
                 </h3>
-                {/* Same rule as "Voir les inscrits": one départ with it is enough. */}
+                {/* One départ with it is enough, confirmed or not (unlike "Voir les inscrits"). */}
                 {rows.some((row) => row.carpool) && (
                   <Badge className='bg-sky-100 font-normal text-sky-900'>
                     <CarIcon />

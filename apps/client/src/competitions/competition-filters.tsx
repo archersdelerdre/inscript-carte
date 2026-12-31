@@ -68,7 +68,10 @@ export const NO_FILTERS: CompetitionFilters = {
   town: '',
 };
 
-/** What the filters read: the public list and the admins' « Concours » table both have it. */
+/**
+ * What the filters read: the public list and the admins' « Concours » table both have it. `clubArcherCount` counts only
+ * confirmed archers in the public list, every active one in the admins' table.
+ */
 export type FilterableCompetition = Pick<
   CompetitionDto,
   | 'discipline'

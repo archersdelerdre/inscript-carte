@@ -176,10 +176,13 @@ export class ClubRegistrations {
     };
   }
 
-  /** `null` when the competition does not exist. Only for signed-in members: names are private. */
+  /**
+   * Only the départs confirmed by the organizer. `null` when the competition does not exist. Only for signed-in
+   * members: names are private.
+   */
   async registrants(competitionId: string): Promise<RegistrantGroup[] | null> {
     if (!(await this.#competitions.findById(competitionId))) return null;
-    const registrants = await this.#registrations.activeRegistrants(competitionId);
+    const registrants = await this.#registrations.confirmedRegistrants(competitionId);
     // One request (or a later one for another départ) may have said so: the archer is interested for the competition.
     const carpoolers = new Set(registrants.filter(({ carpool }) => carpool).map((r) => r.archerLicenceNumber));
     const groups = new Map<string, RegistrantGroup>();

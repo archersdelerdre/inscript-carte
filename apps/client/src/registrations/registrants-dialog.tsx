@@ -60,7 +60,7 @@ function dayLabel(date: string | null): string {
 
 type Props = { competition: CompetitionDto; onClose: () => void };
 
-/** Club members going to a competition (car-sharing, motivation). Names are only shown to members. */
+/** Club members whose place is confirmed (car-sharing, motivation). Names are only shown to members. */
 export function RegistrantsDialog({ competition, onClose }: Props) {
   const { sessionExpired } = useSession();
   const [registrants, setRegistrants] = useState<CompetitionRegistrantDto[] | null>(null);
@@ -91,7 +91,15 @@ export function RegistrantsDialog({ competition, onClose }: Props) {
           </p>
         )}
         {!message && registrants === null && <p className='text-muted-foreground'>Chargement…</p>}
-        {registrants?.length === 0 && <p className='text-muted-foreground'>Aucun inscrit du club pour le moment.</p>}
+        {registrants && (
+          <p className='text-muted-foreground text-sm'>
+            Cette liste montre seulement les inscriptions faites par le club et validées par l'organisateur.
+            {competition.inscriptarcUrl && " Celles faites directement sur Inscript'Arc n'y figurent pas."}
+          </p>
+        )}
+        {registrants?.length === 0 && (
+          <p className='text-muted-foreground'>Aucune inscription validée pour le moment.</p>
+        )}
         {registrants && registrants.length > 0 && (
           <div className='grid gap-4'>
             {groupByDay(competition, registrants).map((group) => (

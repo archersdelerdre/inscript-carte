@@ -5,7 +5,7 @@ import type { Clock } from './ports/clock.ts';
 
 export type UpcomingCompetition = {
   competition: PublicCompetition;
-  /** Club archers registered on at least one départ: one archer on two départs counts once. */
+  /** Club archers with at least one départ confirmed by the organizer: one archer on two départs counts once. */
   clubArcherCount: number;
 };
 
@@ -24,7 +24,7 @@ export class ListUpcomingCompetitions {
     const today = this.#clock.today();
     const [all, counts] = await Promise.all([
       this.#competitions.findAll(),
-      this.#registrations.countActiveArchersByCompetition(),
+      this.#registrations.countConfirmedArchersByCompetition(),
     ]);
     return all
       .filter(isPublic)
