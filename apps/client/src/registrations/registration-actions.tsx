@@ -8,6 +8,7 @@ import { RegistrantsDialog } from './registrants-dialog';
 import { RegistrationFormDialog } from './registration-form-dialog';
 
 type RegistrationActions = {
+  /** Opens the club's form, except on Inscript'Arc competitions for archers whose registrations it does not pay. */
   register: (competition: CompetitionDto) => void;
   showRegistrants: (competition: CompetitionDto) => void;
   showMyRegistrations: () => void;
@@ -39,7 +40,11 @@ export function RegistrationActionsProvider({
 
   const actions = useMemo<RegistrationActions>(
     () => ({
-      register: (competition) => withArcher((archer) => setDialog({ kind: 'register', competition, archer })),
+      register: (competition) =>
+        withArcher((archer) => {
+          if (competition.inscriptarcUrl && !archer.clubPaysRegistrations) return;
+          setDialog({ kind: 'register', competition, archer });
+        }),
       showRegistrants: (competition) => withArcher((archer) => setDialog({ kind: 'registrants', competition, archer })),
       showMyRegistrations: () => withArcher((archer) => setDialog({ kind: 'mine', archer })),
     }),

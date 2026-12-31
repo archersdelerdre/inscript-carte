@@ -10,6 +10,7 @@ export const STATUS_BY_REASON = {
   not_found: 404,
   invalid_request: 400,
   registration_closed: 409,
+  inscriptarc_required: 409,
   already_registered: 409,
   cannot_withdraw: 409,
   status_change_not_allowed: 409,

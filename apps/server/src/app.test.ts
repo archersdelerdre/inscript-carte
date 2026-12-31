@@ -726,6 +726,81 @@ describe('registration', () => {
   });
 });
 
+describe('registration for a competition on Inscript’Arc', () => {
+  const page = 'https://club-salle.inscriptarc.fr/';
+  /** The mandate of SALLE, read, gives its Inscript’Arc page. */
+  const addLinkFromMandate = () =>
+    database('competition_mandates').insert({
+      ffta_id: SALLE,
+      mandate_url: 'https://extranet.ffta.fr/salle.pdf',
+      status: 'parsed',
+      data: JSON.stringify({
+        departures: [],
+        prices: [],
+        foamTargets: 'not_mentioned',
+        evidence: {},
+        inscriptarcUrl: page,
+      }),
+      read_at: new Date().toISOString(),
+    });
+  const refused = { status: 409, body: { error: 'inscriptarc_required' } };
+
+  test('the club takes no request from an archer it does not pay for, whether the mandate or an admin gave the link', async () => {
+    const youth = await signIn(YOUTH);
+    await addLinkFromMandate();
+    expect(await registerForSalle(youth)).toEqual(refused);
+
+    await database('competition_mandates').delete();
+    await makeAdmin(ADULT);
+    const edit = await call(`/api/admin/competitions/${SALLE}/overrides`, {
+      method: 'PUT',
+      cookie: await adminSignIn(),
+      body: { inscriptarcUrl: page },
+    });
+    expect(edit.status).toBe(204);
+    expect(await registerForSalle(youth)).toEqual(refused);
+    expect(await database('registrations').pluck('id')).toEqual([]);
+  });
+
+  test('an archer the club pays for can still ask the club, with nothing to pay, but not once postponed or too late', async () => {
+    await database('archers').where({ licence_number: YOUTH.licenceNumber }).update({ club_pays_registrations: true });
+    await addLinkFromMandate();
+    const youth = await signIn(YOUTH);
+    expect(await registerForSalle(youth, { paymentMethod: null })).toMatchObject({
+      status: 201,
+      body: { departures: [1], paymentStatus: 'nothing_due' },
+    });
+
+    const closed = { status: 409, body: { error: 'registration_closed' } };
+    const another = { departures: [2], paymentMethod: null };
+    await database('competitions').where({ ffta_id: SALLE }).update({ status: 'postponed' });
+    expect(await registerForSalle(youth, another)).toEqual(closed);
+    await database('competitions').where({ ffta_id: SALLE }).update({ status: 'scheduled' });
+    clock.day = '2026-12-27';
+    expect(await registerForSalle(youth, another)).toEqual(closed);
+    expect(await database('registrations').pluck('departure')).toEqual([1]);
+  });
+
+  test('requests made before the link was known stay, and can be withdrawn; new ones are refused', async () => {
+    const cookie = await signIn(ADULT);
+    const [first] = await registerAndList(cookie);
+    await addLinkFromMandate();
+
+    expect(await registerForSalle(cookie, { departures: [3] })).toEqual(refused);
+    const mine = async () => {
+      const response = await call('/api/me/registrations', { cookie });
+      const { registrations } = (await response.json()) as ListMyRegistrationsResponse;
+      return registrations.map(({ departure, status, paymentStatus }) => [departure, status, paymentStatus]);
+    };
+    expect(await mine()).toEqual([
+      [1, 'received', 'to_pay'],
+      [2, 'received', 'to_pay'],
+    ]);
+    expect((await call(`/api/me/registrations/${first!.id}`, { method: 'DELETE', cookie })).status).toBe(204);
+    expect(await mine()).toEqual([[2, 'received', 'to_pay']]);
+  });
+});
+
 async function registerAndList(cookie: string) {
   await call(`/api/competitions/${SALLE}/registrations`, {
     method: 'POST',

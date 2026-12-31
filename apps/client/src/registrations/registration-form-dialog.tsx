@@ -94,6 +94,9 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
 
   const isExterieur = competition.discipline === 'exterieur';
   const clubPays = archer.clubPaysRegistrations;
+  // Only opened for members the club pays for: the others book on Inscript'Arc themselves.
+  const { inscriptarcUrl } = competition;
+  const submitLabel = inscriptarcUrl ? 'Envoyer ma demande' : 'Envoyer mon inscription';
   const category = categoryLabel(ageCategory(archer.birthYear, competition.startDate), archer.sex);
   const options = departureOptions(competition);
   const fromMandate = competition.departures !== null;
@@ -156,7 +159,9 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>S'inscrire : {competition.title}</DialogTitle>
+          <DialogTitle>
+            {inscriptarcUrl ? "Demande d'inscription par le club" : "S'inscrire"} : {competition.title}
+          </DialogTitle>
           {/* No final period after the deadline: the short month already ends with one ("9 oct."). */}
           <DialogDescription>
             {formatDateRange(competition.startDate, competition.endDate)}, {competition.town}. Inscription par le club
@@ -167,12 +172,25 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
         {created ? (
           <>
             <div role='status' className='grid gap-2 rounded-md bg-green-50 px-4 py-3 text-green-950'>
-              <p className='font-semibold'>
-                {created.departures.length > 1 ? 'Inscriptions enregistrées' : 'Inscription enregistrée'} (
-                {departuresPhrase(created.departures)}).
-              </p>
-              <PaymentSentence created={created} paymentMethod={paymentMethod} />
-              <p>Vous retrouverez cette inscription et sa référence dans « Mon suivi ».</p>
+              {inscriptarcUrl ? (
+                <>
+                  <p className='font-semibold'>Demande reçue par le club ({departuresPhrase(created.departures)}).</p>
+                  <p>
+                    Le club s'occupe de la réservation et du paiement : ne réservez pas aussi de votre côté. Votre place
+                    n'est pas garantie tant que l'organisateur ne l'a pas confirmée.
+                  </p>
+                  <p>Vous pourrez suivre votre demande et retrouver sa référence dans « Mon suivi ».</p>
+                </>
+              ) : (
+                <>
+                  <p className='font-semibold'>
+                    {created.departures.length > 1 ? 'Inscriptions enregistrées' : 'Inscription enregistrée'} (
+                    {departuresPhrase(created.departures)}).
+                  </p>
+                  <PaymentSentence created={created} paymentMethod={paymentMethod} />
+                  <p>Vous retrouverez cette inscription et sa référence dans « Mon suivi ».</p>
+                </>
+              )}
             </div>
             <DialogFooter>
               <AddToCalendarButton
@@ -193,15 +211,21 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
           </>
         ) : (
           <form onSubmit={submit} className='grid gap-5' noValidate>
-            {competition.inscriptarcUrl && (
-              <p role='note' className='rounded-md bg-sky-50 px-3 py-2 text-sky-900'>
-                L'organisateur prend aussi les inscriptions sur Inscript'Arc. Pour aller plus vite, vous pouvez vous
-                inscrire directement sur{' '}
-                <a href={competition.inscriptarcUrl} target='_blank' rel='noopener' className='font-medium underline'>
-                  la page Inscript'Arc du concours
-                </a>
-                .
-              </p>
+            {inscriptarcUrl && (
+              <div role='note' className='grid gap-2 rounded-md bg-sky-50 px-3 py-2 text-sky-900'>
+                <p>
+                  Avec cette demande, le club s'occupe de la réservation et du paiement. Votre place n'est pas garantie
+                  tant que l'organisateur ne l'a pas confirmée : vous pourrez suivre votre demande dans « Mon suivi ».
+                </p>
+                <p>
+                  Vous préférez vous en occuper vous-même ? Réservez et payez sur{' '}
+                  <a href={inscriptarcUrl} target='_blank' rel='noopener' className='font-medium underline'>
+                    la page Inscript'Arc du concours
+                  </a>
+                  , puis demandez le remboursement au club, en dehors de l'application. Dans ce cas, n'envoyez pas de
+                  demande ici.
+                </p>
+              </div>
             )}
             <p className='bg-muted rounded-md px-3 py-2'>
               {archer.fullName} · <span className='text-muted-foreground'>Catégorie</span> {category}
@@ -255,12 +279,15 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
                 ))}
               </ToggleGroup>
               <p className='text-muted-foreground text-sm'>
+                {/* A request may still be waiting, or have been refused by the organizer. */}
                 {taken.length > 0 &&
-                  `Vous êtes déjà inscrit${archer.sex === 'female' ? 'e' : ''} (${departuresPhrase(taken)}). `}
+                  (inscriptarcUrl
+                    ? `Vous avez déjà envoyé une demande au club (${departuresPhrase(taken)}). `
+                    : `Vous êtes déjà inscrit${archer.sex === 'female' ? 'e' : ''} (${departuresPhrase(taken)}). `)}
                 {fromMandate && 'Départs et horaires repris du mandat.'}
                 {!fromMandate && !competition.mandateUrl && 'Le mandat n’est pas encore publié. '}
                 {!fromMandate &&
-                  'Le nombre de départs n’est pas encore connu : une inscription sur un départ qui n’existe pas pourra être annulée.'}
+                  `Le nombre de départs n’est pas encore connu : une ${inscriptarcUrl ? 'demande pour' : 'inscription sur'} un départ qui n’existe pas pourra être annulée.`}
               </p>
             </fieldset>
 
@@ -410,7 +437,7 @@ export function RegistrationFormDialog({ competition, archer, onClose, onRegiste
                 Annuler
               </Button>
               <Button type='submit' disabled={sending}>
-                {sending ? 'Envoi…' : 'Envoyer mon inscription'}
+                {sending ? 'Envoi…' : submitLabel}
               </Button>
             </DialogFooter>
           </form>

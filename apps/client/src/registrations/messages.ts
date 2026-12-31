@@ -17,6 +17,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   same_password: 'Choisissez un mot de passe différent de l’actuel.',
   registration_closed:
     "Le club ne prend pas d'inscription pour ce concours en ce moment : la date limite est passée, le mandat n'est pas encore publié ou le concours est reporté.",
+  inscriptarc_required:
+    'Pour ce concours, l’inscription et le paiement se font directement sur Inscript’Arc. Actualisez la page pour retrouver le lien, puis inscrivez-vous sur Inscript’Arc.',
   already_registered: "Vous êtes déjà inscrit sur l'un de ces départs.",
   cannot_withdraw:
     "Cette inscription ne peut plus être retirée ici : la date limite est passée ou le club l'a déjà transmise. Contactez le club.",

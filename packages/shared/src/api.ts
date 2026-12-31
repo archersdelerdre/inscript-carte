@@ -66,6 +66,8 @@ export type ApiError = {
     /** The new password is the current one (the generated one, above all). */
     | 'same_password'
     | 'registration_closed'
+    /** The competition takes registrations on Inscript'Arc, and the club does not pay this archer's. */
+    | 'inscriptarc_required'
     | 'already_registered'
     | 'cannot_withdraw'
     /** An admin route refused: signed out, not an admin, or signed in without the password (`adminSession` says). */
