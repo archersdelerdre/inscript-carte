@@ -142,13 +142,13 @@ const COMPETITIONS: DemoCompetition[] = [
     id: '90005',
     title: 'SALLE ORVAULT',
     discipline: 'salle',
-    startsIn: 12,
+    startsIn: 8,
     town: 'ORVAULT',
     department: '44',
     position: [47.2711, -1.6225],
     mandate: true,
     mandateDaysBefore: 11,
-    reading: { departures: 2, rhythms: ['AB'] },
+    reading: { departures: 2, rhythms: ['AB'], inscriptarc: 'https://exemple-orvault.inscriptarc.fr/' },
   },
   {
     id: '90006',
@@ -398,16 +398,32 @@ const REGISTRATIONS: DemoRegistration[] = [
     method: 'cash',
     note: 'withdrawn',
   },
-  // Nantes: to send and to pay.
+  // Nantes (Inscript'Arc, club deadline ahead): older requests to send and to pay, and confirmed places.
   { competition: '90002', archer: '0000004D', departures: [1], carpool: true },
   { competition: '90002', archer: '0000012M', departures: [1, 2], bow: 'poulies', method: 'transfer' },
   { competition: '90002', archer: '0000014P', departures: [2], status: 'sent_to_organizer', method: 'cheque' },
+  { competition: '90002', archer: '0000003C', departures: [1], status: 'confirmed', payment: 'paid', method: 'cheque' },
+  {
+    competition: '90002',
+    archer: '0000007G',
+    departures: [1],
+    status: 'confirmed',
+    payment: 'nothing_due',
+    method: null,
+  },
   // Rezé (cibles mousses): the young ones.
   { competition: '90003', archer: '0000007G', departures: [1], payment: 'nothing_due', method: null },
   { competition: '90003', archer: '0000008H', departures: [1] },
   { competition: '90003', archer: '0000005E', departures: [2], status: 'confirmed', payment: 'paid', method: 'cash' },
-  // Orvault: club deadline over, everything settled.
-  { competition: '90005', archer: '0000010K', departures: [1], status: 'confirmed', payment: 'paid', method: 'cheque' },
+  // Orvault (Inscript'Arc, club deadline over): no confirmed place.
+  {
+    competition: '90005',
+    archer: '0000010K',
+    departures: [1],
+    status: 'sent_to_organizer',
+    payment: 'paid',
+    method: 'cheque',
+  },
   {
     competition: '90005',
     archer: '0000015Q',
