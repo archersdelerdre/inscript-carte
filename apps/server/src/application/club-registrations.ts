@@ -54,6 +54,7 @@ export type RegisterResult =
         | 'not_found'
         | 'invalid_request'
         | 'registration_closed'
+        | 'inscriptarc_required'
         | 'already_registered'
         | 'credit_too_low'
         | 'credit_price_unknown';
@@ -101,6 +102,10 @@ export class ClubRegistrations {
     const competition = await this.#competitions.findById(competitionId);
     if (!competition) return { ok: false, reason: 'not_found' };
     if (!isClubRegistrationOpen(competition, this.#clock.today())) return { ok: false, reason: 'registration_closed' };
+    // Members book and pay on Inscript'Arc themselves; the club only does it for those whose registrations it pays.
+    if (competition.inscriptarcUrl !== null && !archer.clubPaysRegistrations) {
+      return { ok: false, reason: 'inscriptarc_required' };
+    }
 
     const departures = parseDepartures(form.departures, departureCount(competition));
     const paymentMethod = PAYMENT_METHODS.find((value) => value === form.paymentMethod) ?? null;
@@ -176,10 +181,13 @@ export class ClubRegistrations {
     };
   }
 
-  /** `null` when the competition does not exist. Only for signed-in members: names are private. */
+  /**
+   * Only the départs confirmed by the organizer. `null` when the competition does not exist. Only for signed-in
+   * members: names are private.
+   */
   async registrants(competitionId: string): Promise<RegistrantGroup[] | null> {
     if (!(await this.#competitions.findById(competitionId))) return null;
-    const registrants = await this.#registrations.activeRegistrants(competitionId);
+    const registrants = await this.#registrations.confirmedRegistrants(competitionId);
     // One request (or a later one for another départ) may have said so: the archer is interested for the competition.
     const carpoolers = new Set(registrants.filter(({ carpool }) => carpool).map((r) => r.archerLicenceNumber));
     const groups = new Map<string, RegistrantGroup>();

@@ -50,7 +50,7 @@ test('keeps listed competitions with a place, not finished nor cancelled, sorted
   const useCase = new ListUpcomingCompetitions(
     { findAll: async () => all, findById: async () => null },
     // Only the method this use case calls.
-    { countActiveArchersByCompetition: async () => new Map([['soon', 2]]) } as unknown as RegistrationRepository,
+    { countConfirmedArchersByCompetition: async () => new Map([['soon', 2]]) } as unknown as RegistrationRepository,
     { today: () => '2026-10-06', now: () => new Date('2026-10-06T10:00:00Z') },
   );
 

@@ -64,6 +64,25 @@
         <li>Selon la réponse de l'organisateur : <b>Validée</b>, ou <b>Plus de place</b> si le départ est complet.</li>
       </ol>
 
+      <h3>Concours avec un lien Inscript'Arc</h3>
+      <ul>
+        <li>
+          Les archers réservent et paient eux-mêmes sur Inscript'Arc, avant comme après la date limite du club, tant que
+          l'organisateur l'accepte. Rien n'est transmis à l'application : ces inscriptions n'apparaissent pas ici et il
+          n'y a rien à y saisir.
+        </li>
+        <li>
+          Seuls les licenciés dont <b>le club paie les inscriptions</b> peuvent encore envoyer une demande, jusqu'à la
+          date limite du club. Elle arrive à l'état <b>Reçue</b>, paiement <b>Rien à payer</b>, sans garantie de place :
+          le club se charge de l'inscription et du paiement, puis vous mettez le statut à jour comme d'habitude.
+        </li>
+        <li>
+          Ils peuvent aussi réserver et payer eux-mêmes, puis demander un <b>remboursement</b> au club, en dehors de
+          l'application. C'est l'une ou l'autre solution, jamais les deux.
+        </li>
+        <li>Les demandes déjà enregistrées restent en place et se traitent normalement.</li>
+      </ul>
+
       <h3>Statut d'un départ</h3>
       <table>
         <tr>
@@ -79,7 +98,11 @@
         </tr>
         <tr>
           <td>Validée</td>
-          <td>Place confirmée par l'organisateur.</td>
+          <td>
+            Place confirmée par l'organisateur. Sur le site, seuls ces départs comptent dans la liste des inscrits du
+            club, leur nombre et le filtre « Avec des inscrits du club ». Le même filtre, dans « Concours », compte
+            aussi les demandes en cours.
+          </td>
         </tr>
         <tr>
           <td>Plus de place</td>
@@ -121,9 +144,10 @@
       </p>
       <h3>Avoir</h3>
       <p>
-        Le club ne rembourse plus : un départ payé qui se termine est <b>gardé en avoir</b>, tout seul. Le montant est
-        calculé à partir des tarifs du mandat ; si le mandat ne donne pas de prix, une fenêtre demande la somme que
-        l'archer a payée. La ligne du départ indique ensuite « 9 € gardés en avoir », et la mention <b>Avoir 9 €</b>
+        Un départ payé au club, puis complet ou annulé, n'est pas remboursé : il est <b>gardé en avoir</b>, tout seul.
+        Le montant est calculé à partir des tarifs du mandat ; si le mandat ne donne pas de prix, une fenêtre demande la
+        somme que l'archer a payée. La ligne du départ indique ensuite « 9 € gardés en avoir », et la mention
+        <b>Avoir 9 €</b>
         s'affiche à côté du nom dans « Licenciés ». L'archer voit son avoir dans « Mon suivi » et, à sa prochaine
         inscription, choisit le mode de paiement « Avec mon avoir » : le prix du concours est pris sur l'avoir et ses
         départs passent directement en « Payé ». L'avoir doit couvrir tout le prix du concours ; sinon, l'archer choisit
@@ -193,15 +217,15 @@
         le ou les rythmes, le nombre de départs et les tarifs ; un clic dessus détaille les départs (jour, horaires) et
         les tarifs. Cette lecture est automatique (intelligence artificielle) : en cas de doute, fiez-vous au PDF. Les
         départs proposés aux archers en dépendent ; sans lecture, les départs 1 à 4 sont proposés. Quand le mandat donne
-        une page <b>Inscript'Arc</b>, le lien <b>Inscriptions sur Inscript'Arc</b> s'affiche à côté du mandat : certains
-        archers s'y inscrivent directement, il permet de vérifier qui l'a fait.
+        une page <b>Inscript'Arc</b>, le lien <b>Inscriptions sur Inscript'Arc</b> s'affiche à côté du mandat : avant de
+        traiter une demande, il permet de vérifier que l'archer n'a pas déjà réservé lui-même.
       </p>
 
-      <h3>Date limite d'inscription</h3>
+      <h3>Date limite d'inscription par le club</h3>
       <p>
         Calculée automatiquement : 14 jours avant le concours si le mandat est paru ; 2 jours après sa parution s'il
         paraît tardivement. Jamais moins de 7 jours avant le concours. Tant que le mandat n'est pas paru, le concours
-        reste visible mais les archers ne peuvent pas s'inscrire.
+        reste visible mais le club ne prend pas d'inscription.
       </p>
 
       <h2>3. Paiements</h2>
@@ -251,6 +275,11 @@
         celle de la FFTA, même si la FFTA la change ensuite : la mention <b>Modifié</b> l'indique, avec
         <b>Revenir à la valeur FFTA</b>.
       </p>
+      <p>
+        Vérifiez le <b>lien Inscript'Arc</b> avant de l'ajouter ou de le corriger : dès qu'un concours en a un, les
+        archers sont dirigés vers cette page et ne s'inscrivent plus par le club, sauf ceux dont il paie les
+        inscriptions.
+      </p>
 
       <h2>5. Licenciés</h2>
       <ul>
@@ -270,7 +299,8 @@
         <li>
           <b>Le club paie ses inscriptions</b> (même menu) : ce licencié n'a plus de mode de paiement à choisir, et ses
           prochains départs sont enregistrés en « Rien à payer ». Ses inscriptions déjà faites ne changent pas. La
-          mention <b>Payé par le club</b> s'affiche à côté de son nom, ici et sur ses inscriptions. La mise à jour de la
+          mention <b>Payé par le club</b> s'affiche à côté de son nom, ici et sur ses inscriptions. Pour un concours
+          avec un lien Inscript'Arc, ce réglage lui permet aussi de demander au club de l'inscrire. La mise à jour de la
           liste FFTA n'y touche pas ; <b>Le club ne paie plus ses inscriptions</b> l'arrête.
         </li>
         <li>

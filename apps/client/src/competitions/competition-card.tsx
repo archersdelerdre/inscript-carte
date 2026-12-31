@@ -11,6 +11,7 @@ import {
   UsersIcon,
 } from 'lucide-react';
 
+import { useSession } from '@/auth/session';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -136,17 +137,23 @@ function Deadline({ competition }: { competition: CompetitionDto }) {
       </p>
     );
   }
-  // One short line with an icon, in the same column as the town: the state is seen before it is read.
+  return competition.inscriptarcUrl ? (
+    <InscriptarcNotes competition={competition} />
+  ) : (
+    <ClubDeadline competition={competition} />
+  );
+}
+
+/** One short line with an icon, in the same column as the town: the state is seen before it is read. */
+function ClubDeadline({ competition }: { competition: CompetitionDto }) {
   if (competition.clubRegistrationDeadline < todayInParis()) {
     return (
-      <>
-        <p className='text-muted-foreground flex gap-2 text-sm'>
-          <CalendarXIcon className='size-4.5 shrink-0' />
-          Le club ne prend plus d'inscription : voyez directement avec l'organisateur.
-        </p>
-        {/* The organizer may still take registrations there (asked 2026-11-06). */}
-        {competition.inscriptarcUrl && <InscriptarcLine url={competition.inscriptarcUrl} also={false} />}
-      </>
+      <p className='text-muted-foreground flex gap-2 text-sm'>
+        <CalendarXIcon className='size-4.5 shrink-0' />
+        {competition.inscriptarcUrl
+          ? "Le club ne prend plus d'inscription : inscrivez-vous directement sur Inscript'Arc."
+          : "Le club ne prend plus d'inscription : voyez directement avec l'organisateur."}
+      </p>
     );
   }
   if (!competition.mandateUrl) {
@@ -158,51 +165,108 @@ function Deadline({ competition }: { competition: CompetitionDto }) {
     );
   }
   return (
-    <>
-      <p className='flex gap-2 text-sm text-green-900'>
-        <CalendarCheckIcon className='size-4.5 shrink-0' />
-        <span>
-          Inscription par le club jusqu'au{' '}
-          <strong className='font-semibold whitespace-nowrap'>{formatDay(competition.clubRegistrationDeadline)}</strong>
-        </span>
-      </p>
-      {competition.inscriptarcUrl && <InscriptarcLine url={competition.inscriptarcUrl} also />}
-    </>
-  );
-}
-
-/** One quiet line, never put forward (the user's choice): it wraps on phones, a cut line hid the link. */
-function InscriptarcLine({ url, also }: { url: string; also: boolean }) {
-  return (
-    <p className='flex gap-2 text-sm text-sky-900'>
-      <InfoIcon className='size-4.5 shrink-0' />
+    <p className='flex gap-2 text-sm text-green-900'>
+      <CalendarCheckIcon className='size-4.5 shrink-0' />
       <span>
-        {also ? 'Inscription possible aussi sur ' : 'Inscription possible sur '}
-        <a href={url} target='_blank' rel='noopener' className='font-medium underline'>
-          Inscript'Arc
-        </a>
+        Inscription par le club jusqu'au{' '}
+        <strong className='font-semibold whitespace-nowrap'>{formatDay(competition.clubRegistrationDeadline)}</strong>
       </span>
     </p>
   );
 }
 
-/** The count lives in the button (one archer on several départs counts once). */
-function registrantsLabel(count: number): string {
-  if (count === 0) return 'Aucun inscrit';
-  return count > 1 ? `Voir les ${count} inscrits` : 'Voir 1 inscrit';
+/** Everyone registers with the organizer; the club deadline only matters to archers whose registrations it pays. */
+function InscriptarcNotes({ competition }: { competition: CompetitionDto }) {
+  const { archer } = useSession();
+  return (
+    <>
+      <p className='flex gap-2 text-sm text-sky-900'>
+        <InfoIcon className='size-4.5 shrink-0' />
+        <span>
+          Sur Inscript'Arc, vous vous inscrivez et payez directement. Cette inscription n'est pas suivie ici : seule la
+          confirmation de l'organisateur garantit votre place.
+        </span>
+      </p>
+      {archer?.clubPaysRegistrations && (
+        <>
+          <ClubDeadline competition={competition} />
+          <p className='text-muted-foreground text-sm'>
+            Si vous payez vous-même, vous pouvez demander le remboursement au club, en dehors de cette application. Ne
+            vous inscrivez pas à la fois sur Inscript'Arc et par le club.
+          </p>
+        </>
+      )}
+    </>
+  );
 }
 
-/** Bottom right of the card: the club registration actions. */
-function Actions({ competition }: { competition: CompetitionDto }) {
-  const { register, showRegistrants } = useRegistrationActions();
-  // Same rule as the server: no registration before the mandate is out.
-  const open =
+/** Same rule as the server: no registration before the mandate is out. */
+function isClubRegistrationOpen(competition: CompetitionDto): boolean {
+  return (
     !competition.isPostponed &&
     competition.mandateUrl !== null &&
-    competition.clubRegistrationDeadline >= todayInParis();
+    competition.clubRegistrationDeadline >= todayInParis()
+  );
+}
+
+/** The count lives in the button (one archer on several départs counts once). */
+function registrantsLabel({ clubArcherCount: count, inscriptarcUrl }: CompetitionDto): string {
+  if (count === 0) return 'Aucun inscrit';
+  // Direct registrations are not known here: say whose these are.
+  const suffix = inscriptarcUrl ? ` confirmé${count > 1 ? 's' : ''} via le club` : '';
+  return (count > 1 ? `Voir les ${count} inscrits` : 'Voir 1 inscrit') + suffix;
+}
+
+/** Long labels wrap on phones and in map popups instead of overflowing. */
+const WRAPPING_BUTTON = 'h-auto min-h-10 w-full shrink py-2 whitespace-normal';
+
+/** Stacked, the organizer's page first: it needs no sign-in and stays after the club deadline. */
+function InscriptarcActions({ competition, url }: { competition: CompetitionDto; url: string }) {
+  const { archer } = useSession();
+  const { register, showRegistrants } = useRegistrationActions();
+  const open = isClubRegistrationOpen(competition);
+  return (
+    <div className='mt-1 grid gap-2'>
+      {!competition.isPostponed && (
+        <Button className={WRAPPING_BUTTON} asChild>
+          <a href={url} target='_blank' rel='noopener'>
+            <ExternalLinkIcon />
+            S'inscrire sur Inscript'Arc
+          </a>
+        </Button>
+      )}
+      {open && archer?.clubPaysRegistrations && (
+        <Button variant='outline' className={WRAPPING_BUTTON} onClick={() => register(competition)}>
+          Demander au club de m'inscrire
+        </Button>
+      )}
+      {/* `undefined` = session not checked yet: no link that would vanish a moment later. */}
+      {open && archer === null && (
+        <Button variant='link' className={WRAPPING_BUTTON} onClick={() => register(competition)}>
+          Le club paie votre inscription ?
+        </Button>
+      )}
+      {competition.clubArcherCount > 0 && (
+        <Button variant='outline' className={WRAPPING_BUTTON} onClick={() => showRegistrants(competition)}>
+          <UsersIcon />
+          {registrantsLabel(competition)}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Bottom of the card: the registration actions. */
+function Actions({ competition }: { competition: CompetitionDto }) {
+  const { register, showRegistrants } = useRegistrationActions();
+  const open = isClubRegistrationOpen(competition);
   const hasRegistrants = competition.clubArcherCount > 0;
+  const takesDirectRegistrations = competition.inscriptarcUrl !== null && !competition.isPostponed;
   // Nothing to see and nothing to do: no buttons at all.
-  if (!open && !hasRegistrants) return null;
+  if (!open && !takesDirectRegistrations && !hasRegistrants) return null;
+  if (competition.inscriptarcUrl) {
+    return <InscriptarcActions competition={competition} url={competition.inscriptarcUrl} />;
+  }
   return (
     // Equal widths across the text column: both edges line up with the lines above.
     <div className='mt-1 flex gap-2 *:flex-1'>
@@ -213,7 +277,7 @@ function Actions({ competition }: { competition: CompetitionDto }) {
         onClick={() => showRegistrants(competition)}
       >
         <UsersIcon />
-        {registrantsLabel(competition.clubArcherCount)}
+        {registrantsLabel(competition)}
       </Button>
       {open && <Button onClick={() => register(competition)}>S'inscrire</Button>}
     </div>

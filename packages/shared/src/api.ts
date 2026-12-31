@@ -66,6 +66,8 @@ export type ApiError = {
     /** The new password is the current one (the generated one, above all). */
     | 'same_password'
     | 'registration_closed'
+    /** The competition takes registrations on Inscript'Arc, and the club does not pay this archer's. */
+    | 'inscriptarc_required'
     | 'already_registered'
     | 'cannot_withdraw'
     /** An admin route refused: signed out, not an admin, or signed in without the password (`adminSession` says). */
@@ -141,7 +143,10 @@ export type CompetitionDto = {
    * none): the form then offers 1 to `DEFAULT_DEPARTURE_COUNT`.
    */
   departures: MandateDeparture[] | null;
-  /** Club archers registered (on at least one départ not cancelled), each counted once. Public: names are protected. */
+  /**
+   * Club archers with at least one départ confirmed by the organizer, each counted once. Registrations made directly on
+   * Inscript'Arc are not known. Public: names are protected.
+   */
   clubArcherCount: number;
 };
 
@@ -225,6 +230,7 @@ export type RegistrationCreatedResponse = {
   creditUsed: number | null;
 };
 
+/** Only départs confirmed by the organizer. */
 export type CompetitionRegistrantDto = {
   fullName: string;
   /** For that competition, as stored with the registration; with `sex` for « Senior 1 Femme ». */
@@ -375,7 +381,7 @@ export type CompetitionOverviewDto = {
   isPostponed: boolean;
   isCancelled: boolean;
   mandateUrl: string | null;
-  /** Club archers with an active départ: their registrations can be opened. */
+  /** Club archers with an active départ, confirmed or not (unlike the public count): their rows can be opened. */
   clubArcherCount: number;
   problems: CompetitionProblem[];
   /** An admin changed at least one field. */

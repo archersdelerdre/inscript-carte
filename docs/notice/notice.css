@@ -8,7 +8,7 @@
 body {
   font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
   color: #1c1c1c;
-  font-size: 11.5pt;
+  font-size: 11pt;
   line-height: 1.45;
   margin: 0;
 }
@@ -116,11 +116,8 @@ td:first-child {
   white-space: nowrap;
   width: 46mm;
 }
-.page {
-  page-break-after: always;
-}
-.page:last-child {
-  page-break-after: auto;
+.page + .page {
+  break-before: page;
 }
 h2,
 h3 {

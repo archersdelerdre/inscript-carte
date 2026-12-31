@@ -17,6 +17,7 @@ import type {
   MemberImportResponse,
   MemberImportStatusResponse,
   RegistrationCreatedResponse,
+  RegistrationStatus,
   ScraperBusyResponse,
   ScraperStatusResponse,
   SessionResponse,
@@ -134,6 +135,35 @@ const form = ({
   paymentMethod: 'cheque',
   ...rest,
 });
+
+/** Straight in the database, for the tests that are not about the admin panel. */
+async function setStatus(
+  status: RegistrationStatus,
+  where: { archer_licence_number?: string; departure?: number } = {},
+) {
+  await database('registrations').where(where).update({ status });
+}
+
+async function registerForSalle(cookie: string, fields: Parameters<typeof form>[0] = {}) {
+  const response = await call(`/api/competitions/${SALLE}/registrations`, {
+    method: 'POST',
+    cookie,
+    body: form(fields),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+/** « Mon suivi »: each départ with its status. */
+async function followedDepartures(cookie: string) {
+  const response = await call('/api/me/registrations', { cookie });
+  const { registrations } = (await response.json()) as ListMyRegistrationsResponse;
+  return registrations.map(({ departure, status }) => [departure, status]);
+}
+
+async function publicArcherCount() {
+  const { competitions } = (await (await call('/api/competitions')).json()) as ListCompetitionsResponse;
+  return competitions.find((competition) => competition.id === SALLE)?.clubArcherCount;
+}
 
 describe('sign-in', () => {
   test('a member is recognized by licence number and birth date; the session survives until sign-out', async () => {
@@ -307,7 +337,7 @@ describe('registration', () => {
     expect((await call(`/api/competitions/${SALLE}/registrations`)).status).toBe(401);
   });
 
-  test('one payment reference per archer and competition, the FFTA category, and the public counter', async () => {
+  test('one payment reference per archer and competition, and the FFTA category', async () => {
     const adult = await signIn(ADULT);
     const youth = await signIn(YOUTH);
 
@@ -337,10 +367,6 @@ describe('registration', () => {
       category: 'U18',
       paymentReference: 'R-0002',
     });
-
-    // Two archers, three départs: the public counter counts archers.
-    const list = (await (await call('/api/competitions')).json()) as { competitions: CompetitionDto[] };
-    expect(list.competitions.find((competition) => competition.id === SALLE)?.clubArcherCount).toBe(2);
   });
 
   test('the amount to pay the club comes from the mandate prices, for all the archer’s départs there', async () => {
@@ -530,6 +556,46 @@ describe('registration', () => {
     expect(await response.json()).toEqual({ error: 'registration_closed' });
   });
 
+  test('the public counter and the list keep only the départs the organizer confirmed; "Mon suivi" keeps the others', async () => {
+    const adult = await signIn(ADULT);
+    const youth = await signIn(YOUTH);
+    const listed = async () => {
+      const response = await call(`/api/competitions/${SALLE}/registrations`, { cookie: youth });
+      const { registrants } = (await response.json()) as ListCompetitionRegistrantsResponse;
+      return registrants.map(({ fullName, departures }) => [fullName, departures]);
+    };
+
+    await registerForSalle(adult, { departures: [1, 2, 3, 4] });
+    await registerForSalle(youth, { departures: [1, 2, 3] });
+    expect(await publicArcherCount()).toBe(0);
+    expect(await listed()).toEqual([]);
+
+    await setStatus('confirmed', { archer_licence_number: ADULT.licenceNumber, departure: 1 });
+    await setStatus('confirmed', { archer_licence_number: ADULT.licenceNumber, departure: 2 });
+    await setStatus('sent_to_organizer', { archer_licence_number: ADULT.licenceNumber, departure: 4 });
+    // The other archer has every status but the confirmed one.
+    await setStatus('sent_to_organizer', { archer_licence_number: YOUTH.licenceNumber, departure: 1 });
+    await setStatus('full', { archer_licence_number: YOUTH.licenceNumber, departure: 2 });
+    await setStatus('cancelled', { archer_licence_number: YOUTH.licenceNumber, departure: 3 });
+    // Two confirmed départs, one archer.
+    expect(await publicArcherCount()).toBe(1);
+    expect(await listed()).toEqual([['DUPONT JEANNE', [1, 2]]]);
+
+    expect(await followedDepartures(adult)).toEqual([
+      [1, 'confirmed'],
+      [2, 'confirmed'],
+      [3, 'received'],
+      [4, 'sent_to_organizer'],
+    ]);
+    expect(await followedDepartures(youth)).toEqual([
+      [1, 'sent_to_organizer'],
+      [2, 'full'],
+    ]);
+
+    await setStatus('confirmed', { archer_licence_number: YOUTH.licenceNumber, departure: 1 });
+    expect(await publicArcherCount()).toBe(2);
+  });
+
   test('members see who is registered, grouped by archer', async () => {
     const adult = await signIn(ADULT);
     await call(`/api/competitions/${SALLE}/registrations`, {
@@ -537,6 +603,7 @@ describe('registration', () => {
       cookie: adult,
       body: form({ departures: [3, 1] }),
     });
+    await setStatus('confirmed');
 
     const response = await call(`/api/competitions/${SALLE}/registrations`, { cookie: await signIn(YOUTH) });
     expect((await response.json()) as ListCompetitionRegistrantsResponse).toEqual({
@@ -568,7 +635,8 @@ describe('registration', () => {
     };
 
     await register(form());
-    // A later request for another départ, with another bow, says yes: départ 1 says yes too.
+    await setStatus('confirmed');
+    // A later request for another départ says yes: départ 1, the only one confirmed, says yes too in the list.
     await register(form({ departures: [2], bowType: 'poulies', carpool: true }));
     expect(await registrants()).toEqual([
       {
@@ -579,7 +647,6 @@ describe('registration', () => {
         departures: [1],
         carpool: true,
       },
-      { fullName: 'DUPONT JEANNE', category: 'S2', sex: 'female', bowType: 'poulies', departures: [2], carpool: true },
     ]);
     expect(await mine()).toEqual([
       [1, true],
@@ -617,6 +684,7 @@ describe('registration', () => {
       [1, 'classique'],
       [2, 'poulies'],
     ]);
+    await setStatus('confirmed');
     const response = await call(`/api/competitions/${SALLE}/registrations`, { cookie });
     expect(((await response.json()) as ListCompetitionRegistrantsResponse).registrants).toEqual([
       {
@@ -658,6 +726,81 @@ describe('registration', () => {
   });
 });
 
+describe('registration for a competition on Inscript’Arc', () => {
+  const page = 'https://club-salle.inscriptarc.fr/';
+  /** The mandate of SALLE, read, gives its Inscript’Arc page. */
+  const addLinkFromMandate = () =>
+    database('competition_mandates').insert({
+      ffta_id: SALLE,
+      mandate_url: 'https://extranet.ffta.fr/salle.pdf',
+      status: 'parsed',
+      data: JSON.stringify({
+        departures: [],
+        prices: [],
+        foamTargets: 'not_mentioned',
+        evidence: {},
+        inscriptarcUrl: page,
+      }),
+      read_at: new Date().toISOString(),
+    });
+  const refused = { status: 409, body: { error: 'inscriptarc_required' } };
+
+  test('the club takes no request from an archer it does not pay for, whether the mandate or an admin gave the link', async () => {
+    const youth = await signIn(YOUTH);
+    await addLinkFromMandate();
+    expect(await registerForSalle(youth)).toEqual(refused);
+
+    await database('competition_mandates').delete();
+    await makeAdmin(ADULT);
+    const edit = await call(`/api/admin/competitions/${SALLE}/overrides`, {
+      method: 'PUT',
+      cookie: await adminSignIn(),
+      body: { inscriptarcUrl: page },
+    });
+    expect(edit.status).toBe(204);
+    expect(await registerForSalle(youth)).toEqual(refused);
+    expect(await database('registrations').pluck('id')).toEqual([]);
+  });
+
+  test('an archer the club pays for can still ask the club, with nothing to pay, but not once postponed or too late', async () => {
+    await database('archers').where({ licence_number: YOUTH.licenceNumber }).update({ club_pays_registrations: true });
+    await addLinkFromMandate();
+    const youth = await signIn(YOUTH);
+    expect(await registerForSalle(youth, { paymentMethod: null })).toMatchObject({
+      status: 201,
+      body: { departures: [1], paymentStatus: 'nothing_due' },
+    });
+
+    const closed = { status: 409, body: { error: 'registration_closed' } };
+    const another = { departures: [2], paymentMethod: null };
+    await database('competitions').where({ ffta_id: SALLE }).update({ status: 'postponed' });
+    expect(await registerForSalle(youth, another)).toEqual(closed);
+    await database('competitions').where({ ffta_id: SALLE }).update({ status: 'scheduled' });
+    clock.day = '2026-12-27';
+    expect(await registerForSalle(youth, another)).toEqual(closed);
+    expect(await database('registrations').pluck('departure')).toEqual([1]);
+  });
+
+  test('requests made before the link was known stay, and can be withdrawn; new ones are refused', async () => {
+    const cookie = await signIn(ADULT);
+    const [first] = await registerAndList(cookie);
+    await addLinkFromMandate();
+
+    expect(await registerForSalle(cookie, { departures: [3] })).toEqual(refused);
+    const mine = async () => {
+      const response = await call('/api/me/registrations', { cookie });
+      const { registrations } = (await response.json()) as ListMyRegistrationsResponse;
+      return registrations.map(({ departure, status, paymentStatus }) => [departure, status, paymentStatus]);
+    };
+    expect(await mine()).toEqual([
+      [1, 'received', 'to_pay'],
+      [2, 'received', 'to_pay'],
+    ]);
+    expect((await call(`/api/me/registrations/${first!.id}`, { method: 'DELETE', cookie })).status).toBe(204);
+    expect(await mine()).toEqual([[2, 'received', 'to_pay']]);
+  });
+});
+
 async function registerAndList(cookie: string) {
   await call(`/api/competitions/${SALLE}/registrations`, {
     method: 'POST',
@@ -687,15 +830,9 @@ describe('withdrawal', () => {
     expect(after.map(({ departure }) => departure)).toEqual([2]);
     const kept = await database('registrations').where({ id: first!.id }).first();
     expect(kept).toMatchObject({ status: 'cancelled', club_note: "Retirée par l'archer le 06/10/2026" });
-    // Still registered on départ 2: still counted, once.
-    const counter = async () => {
-      const list = (await (await call('/api/competitions')).json()) as ListCompetitionsResponse;
-      return list.competitions.find((competition) => competition.id === SALLE)?.clubArcherCount;
-    };
-    expect(await counter()).toBe(1);
-    const [second] = after;
-    await call(`/api/me/registrations/${second!.id}`, { method: 'DELETE', cookie });
-    expect(await counter()).toBe(0);
+    // Départ 2 confirmed: the archer is counted, whatever happened to départ 1.
+    await setStatus('confirmed', { departure: 2 });
+    expect(await publicArcherCount()).toBe(1);
   });
 
   test('is refused after the deadline, once the club has sent it, and for someone else', async () => {

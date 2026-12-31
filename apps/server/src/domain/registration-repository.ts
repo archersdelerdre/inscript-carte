@@ -3,7 +3,7 @@ import type { AgeCategory, BowType, PaymentStatus, RegistrationStatus, Sex } fro
 import type { CalendarDate } from './calendar-date.ts';
 import type { NewRegistration, Registration } from './registration.ts';
 
-/** Who is registered for a competition, as shown to other club members. */
+/** An archer's départ confirmed by the organizer, as shown to other club members. */
 export type Registrant = {
   readonly archerLicenceNumber: string;
   readonly fullName: string;
@@ -54,8 +54,10 @@ export type RegistrationChange = {
 };
 
 export interface RegistrationRepository {
-  /** Archers with at least one active (not cancelled) départ, per competition id. */
+  /** Archers with at least one active (not cancelled) départ, per competition id: for the admins. */
   countActiveArchersByCompetition(): Promise<Map<string, number>>;
+  /** Archers with at least one départ confirmed by the organizer, per competition id: for everyone. */
+  countConfirmedArchersByCompetition(): Promise<Map<string, number>>;
   /** Every row, cancelled ones included, counted per competition, status and payment status. */
   countAll(): Promise<RegistrationCount[]>;
   activeDepartures(competitionId: string, archerLicenceNumber: string): Promise<number[]>;
@@ -65,7 +67,8 @@ export interface RegistrationRepository {
    * with credit: checks the archer still has enough, in the same transaction.
    */
   add(registration: NewRegistration): Promise<AddRegistrationsResult>;
-  activeRegistrants(competitionId: string): Promise<Registrant[]>;
+  /** One entry per départ confirmed by the organizer. */
+  confirmedRegistrants(competitionId: string): Promise<Registrant[]>;
   forArcher(archerLicenceNumber: string): Promise<Registration[]>;
   /** Every row of the competition, cancelled ones included. */
   detailsForCompetition(competitionId: string): Promise<RegistrationDetails[]>;

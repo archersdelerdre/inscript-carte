@@ -45,6 +45,7 @@ type RegistrationRow = {
 };
 
 const ACTIVE = (query: Knex.QueryBuilder) => query.whereNot('registrations.status', 'cancelled');
+const CONFIRMED = (query: Knex.QueryBuilder) => query.where('registrations.status', 'confirmed');
 
 export class SqliteRegistrationRepository implements RegistrationRepository {
   readonly #database: Knex;
@@ -54,8 +55,16 @@ export class SqliteRegistrationRepository implements RegistrationRepository {
   }
 
   async countActiveArchersByCompetition(): Promise<Map<string, number>> {
+    return this.#countArchersByCompetition(ACTIVE);
+  }
+
+  async countConfirmedArchersByCompetition(): Promise<Map<string, number>> {
+    return this.#countArchersByCompetition(CONFIRMED);
+  }
+
+  async #countArchersByCompetition(narrow: (query: Knex.QueryBuilder) => void): Promise<Map<string, number>> {
     const rows: { competition_ffta_id: string; count: number }[] = await this.#database('registrations')
-      .modify(ACTIVE)
+      .modify(narrow)
       .groupBy('competition_ffta_id')
       .select('competition_ffta_id')
       .countDistinct({ count: 'archer_licence_number' });
@@ -155,7 +164,7 @@ export class SqliteRegistrationRepository implements RegistrationRepository {
     }
   }
 
-  async activeRegistrants(competitionId: string): Promise<Registrant[]> {
+  async confirmedRegistrants(competitionId: string): Promise<Registrant[]> {
     const rows: {
       archer_licence_number: string;
       full_name: string;
@@ -165,7 +174,7 @@ export class SqliteRegistrationRepository implements RegistrationRepository {
       departure: number;
       carpool: 0 | 1;
     }[] = await this.#database('registrations')
-      .modify(ACTIVE)
+      .modify(CONFIRMED)
       .join('archers', 'archers.licence_number', 'registrations.archer_licence_number')
       .where({ competition_ffta_id: competitionId })
       .select(
